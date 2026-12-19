@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn,execFileSync} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+test('two visitors, one gift, private data and undo',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'wistlist-'));
+  const env={...process.env,DATA_DIR:dir,PORT:'0',HOST:'127.0.0.1'};
+  const child=spawn(process.execPath,['server.mjs'],{env});
+  t.after(()=>{child.kill();rmSync(dir,{recursive:true,force:true})});
+  const [line]=await once(child.stdout,'data');
+  const base='http://127.0.0.1:'+String(line).trim().split(' ').pop();
+  for (const theme of ["christmas","deck","somewhere","archive","sunday","still","snow"]) assert.equal((await fetch(base+"/?theme="+theme)).status,200);
+  const id=JSON.parse(readFileSync('public/wishlist.json')).gifts[0].id;
+  const post=(action,key,note)=>fetch(base+'/api/claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,key,id,note})});
+  const keys=['a'.repeat(64),'b'.repeat(64)];
+  const attempts=await Promise.all(keys.map(k=>post('claim',k)));
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);
+  const i=attempts.findIndex(r=>r.ok);
+  assert.equal((await post('undo',keys[1-i])).status,409);
+  assert.equal((await post('share',keys[i],'hello')).status,200);
+  assert.deepEqual(await (await post('list',keys[1-i])).json(),[{id,mine:false}]);
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath,['server.mjs','--notes'],{env})),[{id,note:'hello'}]);
+  for(const path of ['/data/tree.sqlite','/server.mjs','/.env']) assert.equal((await fetch(base+path)).status,404);
+  assert.equal((await post('undo',keys[i])).status,200);
+  assert.deepEqual(await (await post('list',keys[i])).json(),[]);
+});

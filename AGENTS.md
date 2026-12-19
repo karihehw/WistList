@@ -1,0 +1,1 @@
+Personalize public/wishlist.json and public/assets. Preserve existing gift IDs and keep all seven styles usable. Never commit data, secrets, private notes or shipping information. Use Node 24 or newer and run npm test. Preview using an isolated DATA_DIR before publishing.
