@@ -574,3 +574,12 @@ body[data-theme=somewhere] .button{font-style:italic}
 .maker button:disabled{opacity:.4}
 .maker:has([name=wish]) :is(footer,.edit-list){display:none}
 @media(max-width:520px){.trybar{font-size:11px;gap:8px}.trybar button{font-size:12px}.maker{padding:16px}}
+.trybar a{color:inherit}
+.trybar .share,.maker .share{color:var(--ink);background:transparent;border:1px solid currentColor}
+.maker details{margin-top:14px;font-size:13px;cursor:pointer}
+.maker:has([name=wish]) details{display:none}
+.share-box small{display:block;margin-top:10px}
+.share-box p{line-height:1.55}
+body:has(.gallery) .site-header:has(#themes[hidden]){justify-content:flex-end}
+body[data-theme=somewhere]:has(.gallery) .trybar{color:#173c50}
+body[data-theme=somewhere]:has(.gallery) .site-header{color:#fff;text-shadow:0 1px 5px #18354a}

@@ -25,7 +25,71 @@ const hangingGifts = new Set([0, 1, 2, 3, 4, 5, 8, 11, 13, 14, 16, 17]);
 const samples=await (await fetch('wishlist.json')).json();
 const demo=location.hostname.endsWith('.github.io')||new URLSearchParams(location.search).has('demo');
 const draftKey='wistlist-preview-v1';
-const config=demo&&localStorage.getItem(draftKey)?JSON.parse(localStorage.getItem(draftKey)):samples;
+const shared=demo && location.hash.startsWith('#w=');
+const prefix=shared?location.hash.slice(1).split('!')[0]+'!':'';
+const route=()=>location.hash.slice(1+prefix.length);
+const artOptions=[...samples.gifts,{name:'Wrapped present',sprite:13}];
+async function unpack(){
+  try{
+    const token=prefix.slice(3,-1);
+    if(!/^[A-Za-z0-9_-]{1,64000}$/.test(token))throw Error();
+    const bytes=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+    const chunks=[];
+    let size=0;
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      if((size+=value.length)>250000){await reader.cancel();throw Error()}
+      chunks.push(value);
+    }
+    const [owner,style,rows]=JSON.parse(await new Blob(chunks).text());
+    const valid=(s,n)=>typeof s==='string'&&s.length<=n;
+    if(!valid(owner,35)||!owner.trim()||!valid(style,20)||!Array.isArray(rows)||!rows.length||rows.length>200)throw Error();
+    return {name:owner,theme:style,gifts:rows.map(([title,description,category,url,index],i)=>{
+      if(!valid(title,80)||!valid(description,240)||!valid(category,35)||!valid(url,4096)||!Number.isInteger(index)||!artOptions[index])throw Error();
+      const {object,sprite}=artOptions[index];
+      return {id:'gift-'+i,name:title,description,category,url:safeUrl(url),object,sprite};
+    })};
+  }catch{
+    main.innerHTML='<section class="detail"><h1>This link is incomplete</h1><p>Ask your friend to copy the full wishlist link again.</p><a href="?demo">Make your own list</a></section>';
+    document.querySelector('header').hidden=true;
+    throw Error('Invalid wishlist link');
+  }
+}
+async function shareList(list){
+  const dialog=document.createElement('dialog');
+  dialog.className='maker share-box';
+  dialog.innerHTML='<header><h2>Share your wishlist</h2><button aria-label="Close">×</button></header><p>Anyone with this link can see these gifts and shop links. Send a new link after edits. Reservations aren’t synced.</p><label>Wishlist link<input type="text" readonly></label><button class="apply">Copy link</button><small role="status"></small>';
+  document.body.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  dialog.querySelector('header button').onclick=()=>dialog.close();
+  const input=dialog.querySelector('input'),copy=dialog.querySelector('.apply'),status=dialog.querySelector('small');
+  copy.disabled=true;
+  dialog.showModal();
+  try{
+    const rows=list.gifts.map(g=>[g.name,g.description||'',g.category||'',g.url||'',artOptions.findIndex(a=>a.sprite===g.sprite)]);
+    const json=JSON.stringify([list.name,list.theme,rows]);
+    const data=new Blob([json]);
+    if(data.size>250000||rows.length>200||rows.some(r=>r[3].length>4096||r[4]<0))throw Error();
+    const stream=data.stream().pipeThrough(new CompressionStream('deflate'));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    if(bytes.length>48000)throw Error();
+    const token=btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+    input.value=location.origin+location.pathname+'?demo#w=1'+token+'!';
+    input.onclick=()=>input.select();
+    copy.disabled=false;
+    copy.onclick=async()=>{
+      input.select();
+      try{await navigator.clipboard.writeText(input.value);status.textContent='Link copied!'}
+      catch{status.textContent='Select and copy the link above.'}
+    };
+    await copy.onclick();
+  }catch{
+    status.textContent='Couldn’t create a link. Try a shorter list or a newer browser.';
+  }
+}
+const config=shared?await unpack():demo&&localStorage.getItem(draftKey)?JSON.parse(localStorage.getItem(draftKey)):samples;
 const {name,gifts,theme:defaultTheme}=config;
 const noteKey=demo?'preview-note-':'note-';
 
@@ -229,7 +293,7 @@ function browseSnow(step){
   if(busy||gifts.length<2)return;
   direction=step;
   const i=gifts.findIndex(g=>g.id===lastGlobeGift);
-  history.replaceState(null,'','#gift/'+gifts[(i+step+gifts.length)%gifts.length].id);
+  history.replaceState(null,'','#'+prefix+'gift/'+gifts[(i+step+gifts.length)%gifts.length].id);
   render();
   main.querySelector('[data-next="'+step+'"]').focus({preventScroll:true});
 }
@@ -314,8 +378,8 @@ function toast(message) {
 }
 
 function navigate(path = '') {
-  if (location.hash.slice(1) === path) render();
-  else location.hash = path;
+  if (route() === path) render();
+  else location.hash = prefix+path;
 }
 
 function setMenu(open) {
@@ -343,7 +407,7 @@ function home() {
 
 function listItem(gift) {
   const claimed=claims.has(gift.id);
-  return `<a class="list-item" href="#gift/${encodeURIComponent(gift.id)}">${art(gift)}<h2 class="${claimed ? 'crossed' : ''}">${escape(gift.name)}</h2><span class="list-status">${claimed ? 'Taken' : 'Still open'}</span></a>`;
+  return `<a class="list-item" href="#${prefix}gift/${encodeURIComponent(gift.id)}">${art(gift)}<h2 class="${claimed ? 'crossed' : ''}">${escape(gift.name)}</h2><span class="list-status">${shared?'View gift':claimed ? 'Taken' : 'Still open'}</span></a>`;
 }
 
 function detail(gift) {
@@ -351,7 +415,7 @@ function detail(gift) {
   return `<section class="detail">
     <div class="detail-art">${art(gift)}</div>
     <h1>${escape(gift.name)}</h1><p class="description">${escape(gift.description)}</p>
-    ${mine===false ? '<p class="status">Taken</p>' : `<div class="button-row">
+    ${shared ? (shop ? `<a class="button coral" href="${escape(shop)}" target="_blank" rel="noopener noreferrer">Shop gift ↗</a><p class="subtle">${escape(new URL(shop).hostname)}</p>` : '') : mine===false ? '<p class="status">Taken</p>' : `<div class="button-row">
       ${shop ? `<a class="button" href="${escape(shop)}" target="_blank" rel="noopener noreferrer">Shop gift ↗</a>` : ''}
       ${mine ? `<a class="button coral" href="#note/${id}">Gift note</a>` : `<button class="button coral" data-claim="${id}">Mark as claimed</button>`}
     </div>`}
@@ -364,18 +428,19 @@ function render(){
   giftArrivals.forEach(a=>a.cancel());
   giftArrivals=[];
   setMenu(false);
-  const [view,id]=location.hash.slice(1).split('/');
+  const [view,id]=route().split('/');
   const gift=gifts.find(g=>g.id===id);
   const list=view==='wrapped'||view==='list';
   const tree=!gift&&!list;
   document.querySelector('.back-link').hidden=tree;
   menuToggle.hidden=!tree||demo;
   document.querySelector('.header-browse').hidden=!tree;
-  document.querySelector('#open-count').textContent=(gifts.length-claims.size)+' of '+gifts.length+' still open';
+  document.querySelector('#open-count').textContent=shared?gifts.length+(gifts.length===1?' gift':' gifts'):(gifts.length-claims.size)+' of '+gifts.length+' still open';
   document.body.dataset.theme=theme;
   document.body.classList.toggle('midnight',theme==='snow'&&night&&tree);
   document.querySelector('.back-link').textContent=theme==='christmas'?'← Back to tree':theme==='snow'?'← Back to globe':'← Back to wishes';
-  picker.hidden=!tree;
+  picker.hidden=!tree||shared;
+  if(shared)document.querySelector('.back-link').href='#'+prefix;
   if(tree&&theme!=='christmas'){
     showGallery(!main.querySelector('.gallery') || picker===document.activeElement);
   } else if(list){
@@ -458,7 +523,10 @@ document.addEventListener('click',async event=>{
   } catch(error){render();toast(error.message)}
   finally {busy=false}
 });
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',()=>{
+  if(demo && (shared?!location.hash.startsWith('#'+prefix):location.hash.startsWith('#w=')))location.reload();
+  else render();
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 async function refresh(){
   if(busy||document.hidden||document.querySelector('#letter'))return;
@@ -469,7 +537,12 @@ async function refresh(){
   }catch{toast('Unable to refresh gifts. Retrying…')}
 }
 await refresh();
-if(demo)startEditor();else setInterval(refresh,15000);
+if(shared){
+  const banner=document.createElement('aside');
+  banner.className='trybar';
+  banner.innerHTML='<span>Shared wishlist</span><a href="?demo">Make your own ↗</a>';
+  document.body.prepend(banner);
+}else if(demo)startEditor();else setInterval(refresh,15000);
 function noteView(gift) {
   const draft=localStorage.getItem(noteKey+gift.id)||'';
   const credit=gift.name;
@@ -649,8 +722,9 @@ function startWind() {
 function startEditor(){
   const bar=document.createElement('aside');
   bar.className='trybar';
-  bar.innerHTML='<span>Preview · Only on this device</span><button>Make it yours</button>';
+  bar.innerHTML='<span>Preview</span><button>Make it yours</button><button class="share">Share ↗</button>';
   document.body.prepend(bar);
+  bar.querySelector('.share').onclick=()=>shareList({name,theme,gifts});
   menu.querySelector('[data-action=share]').hidden=true;
   const dialog=document.createElement('dialog');
   dialog.className='maker';
@@ -664,8 +738,8 @@ function startEditor(){
       <label>Style<select name="styleId">${Object.entries(themes).map(([id,label])=>`<option value="${id}" ${id===theme?'selected':''}>${label}</option>`).join('')}</select></label>
       <div class="gift-edit"></div>
       <div class="edit-list"></div>
-      <footer><button type="submit">Preview my list</button><button type="button" class="download">Download list</button></footer>
-      <small>Saved in this browser. Download a copy to keep or give to your AI assistant.</small>
+      <footer><button type="submit">Preview my list</button><button type="button" class="share">Share ↗</button></footer>
+      <small>Edits stay in this browser. Share creates a view-only link.</small><details><summary>More options</summary><button type="button" class="download">Download list</button></details>
     </form>`;
     const form=dialog.querySelector('form'),editor=form.querySelector('.gift-edit'),list=form.querySelector('.edit-list');
     form.querySelector('header button').onclick=()=>dialog.close();
@@ -678,7 +752,7 @@ function startEditor(){
       editing=i;
       const g=items[i]||{};
       editor.innerHTML=`<label>Gift name<input name="wish" required maxlength="80" placeholder="Linen notebook" value="${escape(g.name)}"></label>
-        <label>Shop link (optional)<input name="shop" type="url" pattern="https?://.+" placeholder="https://" value="${escape(g.url)}"></label>
+        <label>Shop link (optional)<input name="shop" maxlength="4096" type="url" pattern="https?://.+" placeholder="https://" value="${escape(g.url)}"></label>
         <label>Why you like it (optional)<input name="why" maxlength="240" value="${escape(g.description)}"></label>
         <label>Category<input name="group" maxlength="35" value="${escape(g.category)}" placeholder="Wishes"></label>
         <fieldset><legend>Choose an illustration</legend>${[...samples.gifts,{name:'Wrapped present',sprite:13}].map((a,j)=>`<label title="${escape(a.name)}"><input type="radio" name="artwork" aria-label="${escape(a.name)}" value="${j}" ${(g.sprite??13)===a.sprite?'checked':''}>${art(a)}</label>`).join('')}</fieldset>
@@ -715,8 +789,14 @@ function startEditor(){
       localStorage.setItem(draftKey,JSON.stringify(draft()));
       location.assign(location.pathname+'?demo&theme='+draft().theme);
     };
+    form.querySelector('.share').onclick=()=>{
+      if(!form.reportValidity()||!draft().name||!items.length||editing!==-1)return;
+      localStorage.setItem(draftKey,JSON.stringify(draft()));
+      dialog.onclose=()=>location.assign(location.pathname+'?demo&theme='+draft().theme);
+      shareList(draft());
+    };
     form.querySelector('.download').onclick=()=>{
-      if(!form.reportValidity()||!draft().name)return;
+      if(!form.reportValidity()||!draft().name||!items.length||editing!==-1)return;
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([JSON.stringify(draft(),null,2)],{type:'application/json'}));
       link.download='wishlist.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
