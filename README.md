@@ -8,15 +8,15 @@ No install, account or credit card. Switch between seven styles and tap any gift
 2. Click **Start fresh** to replace the examples, or **+ Add gift** to keep them. Enter a gift name, choose a picture and optionally paste the shop link. Click **Add gift**.
 3. Click **Preview my list**. Return to **Make it yours** to edit a gift by name or remove it with ×.
 
-Your preview stays in this browser. Claims are simulated and reset on reload. Nobody receives a note. Sharing the demo URL opens the sample for other people.
+4. Click **Share ↗** and paste the copied link into a message. Friends can browse and open shop links without an account.
 
-### Ready to share with friends?
+Your draft stays in this browser. Each link contains a view-only snapshot. Share a new link after edits. Anyone with the link can read it, so leave private information out. The preview simulates claims and notes. Friends cannot reserve gifts on a snapshot.
 
-Click **Download list** in the editor. Give the downloaded wishlist.json and this prompt to your AI coding assistant.
+### Want your AI assistant to do it?
 
-> Make my own copy of https://github.com/karihehw/WistList. Replace public/wishlist.json with my attached file. Check my gift links, run the tests and show me a preview. Help me publish a separate site with persistent storage for shared claims. Confirm any costs with me first. Keep my private information out of the repository.
+> Open https://karihehw.github.io/WistList/ in my browser. Click Make it yours and Start fresh. Use my name and gifts below. Choose the closest illustration for each gift, keep my shop links, and show me the preview. Click Share and give me the link. No deployment needed.
 
-To update your own site later, use the same browser to edit your list, download it again and ask your assistant to replace the existing list and restart the site, keeping the existing data volume.
+If you need shared reservations, open More options in the editor, download the list and ask your coding assistant to deploy a separate copy with your file as public/wishlist.json and persistent storage.
 
 <details>
 <summary>Developer setup and hosting options</summary>
