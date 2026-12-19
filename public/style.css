@@ -514,3 +514,63 @@ body[data-theme=snow]{background-image:linear-gradient(#fff3e0ec,#fff3e0ec),url(
 .midnight[data-theme=snow]{background-image:radial-gradient(ellipse at 50% 60%,#365583,transparent 72%)!important;background-blend-mode:normal!important}
 .winter .explore{mask:none;clip-path:polygon(50% 1%,60% 2%,69% 5%,77% 10%,84% 16%,90% 24%,94% 32%,96.5% 42%,96.5% 51%,95% 58%,92% 65%,88% 71%,81% 79%,82% 81%,83% 86%,86% 92%,86% 94%,82% 96%,65% 97%,35% 97%,18% 96%,14% 94%,14% 92%,17% 86%,18% 81%,19% 79%,12% 71%,8% 65%,5% 58%,3% 51%,3% 42%,5% 32%,9% 24%,15% 16%,22% 10%,30% 5%,40% 2%)}
 .glass{filter:drop-shadow(0 10px 9px #23396535)}
+
+/* Each stationery set follows its gallery through browsing and claiming. */
+body[data-theme=deck]{--ink:#20181d;--sheet:#fff5f8bc;--fold:#edb5c3;--seal:#34202a;--shape:40px;--lift-shadow:0 6px 20px #6e344219}
+body[data-theme=deck]:not(:has(.gallery)){background:linear-gradient(#fff6f7bc,#f9d6debf),url(assets/deck.jpg) center/cover fixed}
+body[data-theme=somewhere]{--ink:#173c50;--sheet:#fffbf0ed;--fold:#fec3b5;--seal:#295a61;--shape:50px;--lift-shadow:0 6px 20px #162f4520;font-family:Georgia,serif}
+body[data-theme=somewhere]:not(:has(.gallery)){background:linear-gradient(#dfedffdb,#fff6e8ce),url(assets/meadow.jpg) center/cover fixed}
+body[data-theme=archive]{--sheet:#fff5df;--fold:#ffbfcd;--seal:#ec2769;--shape:4px;--lift-shadow:4px 4px #ed5484}
+body[data-theme=sunday]{--sheet:#fffdf4;--fold:#d7e7ff;--seal:#2053af;--shape:0px}
+body[data-theme=sunday]:not(:has(.gallery)){background:linear-gradient(#fffdf4 50%,#dbe6f7)}
+body[data-theme=still]{--ink:#392c24;--sheet:#fffaf1;--fold:#e2d1b7;--seal:#92643c;--shape:3px;--lift-shadow:0 9px 18px #50361d17}
+body[data-theme=still]:not(:has(.gallery)){background:radial-gradient(ellipse at 38% 35%,#fffdf8,#e7dac8);font:500 22px Cormorant,Georgia,serif}
+body[data-theme=snow]{--sheet:#f8fbff;--fold:#d2e5ff;--seal:#4165a3;--shape:8px}
+body[data-theme=snow]:has(.note-view,.gift-list){background:linear-gradient(#fafdffba,#f2f6ffed 67%),url(assets/globe.png) center top/max(135vw,125vh) auto fixed}
+body:is([data-theme=snow],[data-theme=somewhere],[data-theme=still]) :is(.letter-toggle,.gift-credit,.note-editor label){font-style:italic}
+body[data-theme=archive] .note-editor{transform:rotate(-1deg)}
+body[data-theme=sunday] .note-editor{outline:1px solid;outline-offset:-7px}
+body[data-theme=deck] .note-editor{backdrop-filter:blur(14px);border-radius:24px}
+body[data-theme]:not([data-theme=christmas]){
+ & :is(.gift-credit,.note-choices p,.list-status,.back-link,#open-count,.text-button,.description,.letter-toggle,.list-item,.status){color:inherit;font-family:inherit}
+ & .note-choices p{font-size:16px;line-height:1.3}
+ & .note-choices>div{width:min(100%,250px)}
+ & .note-choices .button{min-width:0;width:100%}
+ & :is(.button,.detail .button,.status){background:var(--sheet);color:var(--ink);border:1px solid var(--ink);border-radius:var(--shape);box-shadow:var(--lift-shadow,none);font-family:inherit;font-size:19px;min-height:48px;overflow-wrap:anywhere}
+ & :is(.button.coral,.detail .coral){background:var(--ink);color:var(--sheet-text,#fff)}
+ & .note-editor{background:var(--sheet);border:1px solid var(--fold);box-shadow:var(--lift-shadow,none)}
+ & .note-editor textarea{font:inherit;font-size:20px;line-height:32px;background:repeating-linear-gradient(transparent 0 31px,var(--fold) 31px 32px);padding:0 6px}
+ & .letter-toggle svg :is(rect,path){stroke:var(--seal);stroke-width:1.3}
+ & .letter-toggle svg rect{fill:var(--sheet)}
+ & .letter-toggle svg path:nth-last-child(2){fill:var(--fold)}
+ & .letter-toggle svg path:last-child{fill:var(--seal)}
+ & .list-item{border-color:var(--fold);border-radius:var(--shape);background:var(--sheet);box-shadow:var(--lift-shadow,none)}
+ & .note-view{margin-top:clamp(10px,8vh,120px)}
+ & .note-layout{min-height:50svh}
+ & .note-choices{gap:22px}
+}
+body[data-theme=archive] .button{font-size:16px!important;border-width:2px!important}
+body[data-theme=somewhere] .button{font-style:italic}
+.trybar{position:relative;z-index:20;display:flex;align-items:center;justify-content:center;gap:16px;font:13px system-ui;background:var(--sheet,#fff9ea);color:var(--ink);padding:7px 10px}
+.trybar button,.maker button{font:600 14px system-ui;color:inherit;background:none;border:0;padding:9px 14px;border-radius:var(--shape,14px)}
+.trybar button,.maker :is(.add,.apply,[type=submit]){background:var(--ink);color:white}
+.midnight .trybar{--ink:#172f62}
+.maker{width:min(94vw,460px);border:0;border-radius:18px;padding:24px;color:var(--ink);background:var(--sheet,#fff9ee);font:15px/1.4 system-ui;backdrop-filter:blur(28px);max-height:88svh}
+.midnight .maker{--ink:#172f62}
+.maker::backdrop{background:#10172866}
+.maker :is(header,footer,.edit-list>div){display:flex;align-items:center;justify-content:space-between}
+.maker h2{margin:0;font-size:24px}
+.maker label{display:block;margin:10px 0}
+.maker :is(input:not([type=radio]),select){display:block;width:100%;font:16px system-ui;padding:9px;border:1px solid #0003;border-radius:7px;margin-top:4px;background:#fffd;color:#212132}
+.maker fieldset{border:0;display:grid;grid-template-columns:repeat(5,1fr);padding:0;margin:10px 0}
+.maker fieldset label{position:relative;margin:2px;cursor:pointer}
+.maker fieldset input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.maker fieldset label:has(:checked,:focus-visible){outline:2px solid;border-radius:8px}
+.maker footer{margin:16px 0 10px;flex-wrap:wrap}
+.edit-list{margin-top:12px;max-height:24vh;overflow:auto}
+.edit-list>div{border-bottom:1px solid #0002}
+.edit-list button{text-align:left;overflow-wrap:anywhere}
+.maker button:hover{text-decoration:underline}
+.maker button:disabled{opacity:.4}
+.maker:has([name=wish]) :is(footer,.edit-list){display:none}
+@media(max-width:520px){.trybar{font-size:11px;gap:8px}.trybar button{font-size:12px}.maker{padding:16px}}

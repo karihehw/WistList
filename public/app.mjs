@@ -22,7 +22,13 @@ const positions = [
 ];
 const hangingGifts = new Set([0, 1, 2, 3, 4, 5, 8, 11, 13, 14, 16, 17]);
 
-const {name,gifts,theme:defaultTheme} = await (await fetch('wishlist.json')).json();
+const samples=await (await fetch('wishlist.json')).json();
+const demo=location.hostname.endsWith('.github.io')||new URLSearchParams(location.search).has('demo');
+const draftKey='wistlist-preview-v1';
+const config=demo&&localStorage.getItem(draftKey)?JSON.parse(localStorage.getItem(draftKey)):samples;
+const {name,gifts,theme:defaultTheme}=config;
+const noteKey=demo?'preview-note-':'note-';
+
 document.title = name+'’s Wishlist';
 const claims=new Map();
 const keyName='wistlist-key';
@@ -33,6 +39,11 @@ if(!key) {
 }
 let revision=0;
 async function sync(action='list',id,note) {
+  if(demo){
+    if(action==='claim') claims.set(id,true);
+    if(action==='undo') claims.delete(id);
+    return;
+  }
   const ticket=++revision;
   const response=await fetch('/api/claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,key,note})});
   if(!response.ok && response.status!==409) throw Error('Connection failed. Please try again.');
@@ -223,7 +234,7 @@ function browseSnow(step){
   main.querySelector('[data-next="'+step+'"]').focus({preventScroll:true});
 }
 document.addEventListener('keydown',e=>{
-  if(theme!=='snow'||!main.querySelector('.detail'))return;
+  if(document.querySelector('dialog[open]')||theme!=='snow'||!main.querySelector('.detail'))return;
   if(e.key==='Escape')navigate();
   if(['ArrowLeft','ArrowRight'].includes(e.key))browseSnow(e.key==='ArrowLeft'?-1:1);
 });
@@ -264,7 +275,7 @@ main.addEventListener('touchend',e=>{
   if(theme==='deck'&&main.querySelector('.gallery')&&Math.abs(dx)>45)turn(Math.sign(dx));
 });
 document.addEventListener('keydown',e=>{
-  if(theme==='deck'&&main.querySelector('.gallery')&&e.target!==picker&&['ArrowLeft','ArrowRight'].includes(e.key))turn(e.key==='ArrowLeft'?-1:1);
+  if(!document.querySelector('dialog[open]')&&theme==='deck'&&main.querySelector('.gallery')&&e.target!==picker&&['ArrowLeft','ArrowRight'].includes(e.key))turn(e.key==='ArrowLeft'?-1:1);
 });
 
 function art(gift) {
@@ -358,7 +369,7 @@ function render(){
   const list=view==='wrapped'||view==='list';
   const tree=!gift&&!list;
   document.querySelector('.back-link').hidden=tree;
-  menuToggle.hidden=!tree;
+  menuToggle.hidden=!tree||demo;
   document.querySelector('.header-browse').hidden=!tree;
   document.querySelector('#open-count').textContent=(gifts.length-claims.size)+' of '+gifts.length+' still open';
   document.body.dataset.theme=theme;
@@ -433,16 +444,16 @@ document.addEventListener('click',async event=>{
       toast('Gift claimed.');
     } else if(data.undo){
       await sync('undo',data.undo);
-      localStorage.removeItem('note-'+data.undo);
+      localStorage.removeItem(noteKey+data.undo);
       render();
       toast('This wish is open again.');
     } else if(data.save){
       const note=document.querySelector('#letter').value.trim();
       const share=data.save==='visible';
       await sync('share',data.id,share?note:'');
-      localStorage.setItem('note-'+data.id,note);
+      localStorage.setItem(noteKey+data.id,note);
       navigate();
-      toast(share&&note?'Note shared.':'Gift claimed.');
+      toast(demo?'Preview saved. No note was sent.':share&&note?'Note shared.':'Gift claimed.');
     }
   } catch(error){render();toast(error.message)}
   finally {busy=false}
@@ -458,9 +469,9 @@ async function refresh(){
   }catch{toast('Unable to refresh gifts. Retrying…')}
 }
 await refresh();
-setInterval(refresh,15000);
+if(demo)startEditor();else setInterval(refresh,15000);
 function noteView(gift) {
-  const draft=localStorage.getItem('note-'+gift.id)||'';
+  const draft=localStorage.getItem(noteKey+gift.id)||'';
   const credit=gift.name;
   return `<section class="note-view">
     <div class="note-layout">
@@ -476,7 +487,7 @@ function noteView(gift) {
       </div>
       <div class="note-choices">
         <div><button class="button" data-save="private" data-id="${escape(gift.id)}">Surprise ${escape(name)}</button><p>Keep the note on this device.</p></div>
-        <div><button class="button coral" data-save="visible" data-id="${escape(gift.id)}">Let ${escape(name)} know</button><p>Share your note with ${escape(name)}.</p></div>
+        <div><button class="button coral" data-save="visible" data-id="${escape(gift.id)}">Let ${escape(name)} know</button><p>${demo?'Preview only. Nothing is sent.':'Share your note with '+escape(name)+'.'}</p></div>
       </div>
       <div class="note-editor" id="note-editor" hidden>
         <label for="letter">A little note for ${escape(name)}</label>
@@ -633,4 +644,83 @@ function startWind() {
     animationFrame = requestAnimationFrame(tick);
   };
   animationFrame = requestAnimationFrame(tick);
+}
+
+function startEditor(){
+  const bar=document.createElement('aside');
+  bar.className='trybar';
+  bar.innerHTML='<span>Preview · Only on this device</span><button>Make it yours</button>';
+  document.body.prepend(bar);
+  menu.querySelector('[data-action=share]').hidden=true;
+  const dialog=document.createElement('dialog');
+  dialog.className='maker';
+  dialog.setAttribute('aria-label','Edit your wishlist');
+  document.body.append(dialog);
+  bar.querySelector('button').onclick=()=>{
+    let items=structuredClone(gifts);
+    dialog.innerHTML=`<form>
+      <header><h2>Make it yours</h2><button type="button" aria-label="Close">×</button></header>
+      <label>Your name<input name="owner" required maxlength="35" value="${escape(name)}"></label>
+      <label>Style<select name="styleId">${Object.entries(themes).map(([id,label])=>`<option value="${id}" ${id===theme?'selected':''}>${label}</option>`).join('')}</select></label>
+      <div class="gift-edit"></div>
+      <div class="edit-list"></div>
+      <footer><button type="submit">Preview my list</button><button type="button" class="download">Download list</button></footer>
+      <small>Saved in this browser. Download a copy to keep or give to your AI assistant.</small>
+    </form>`;
+    const form=dialog.querySelector('form'),editor=form.querySelector('.gift-edit'),list=form.querySelector('.edit-list');
+    form.querySelector('header button').onclick=()=>dialog.close();
+    let editing=-1;
+    function draw(){
+      list.innerHTML=items.map((g,i)=>`<div><button type="button" data-edit="${i}">${escape(g.name)}</button><button type="button" data-remove="${i}" aria-label="Remove ${escape(g.name)}">×</button></div>`).join('');
+      form.querySelectorAll('footer button').forEach(b=>b.disabled=!items.length||editing!==-1);
+    }
+    function edit(i){
+      editing=i;
+      const g=items[i]||{};
+      editor.innerHTML=`<label>Gift name<input name="wish" required maxlength="80" placeholder="Linen notebook" value="${escape(g.name)}"></label>
+        <label>Shop link (optional)<input name="shop" type="url" pattern="https?://.+" placeholder="https://" value="${escape(g.url)}"></label>
+        <label>Why you like it (optional)<input name="why" maxlength="240" value="${escape(g.description)}"></label>
+        <label>Category<input name="group" maxlength="35" value="${escape(g.category)}" placeholder="Wishes"></label>
+        <fieldset><legend>Choose an illustration</legend>${[...samples.gifts,{name:'Wrapped present',sprite:13}].map((a,j)=>`<label title="${escape(a.name)}"><input type="radio" name="artwork" aria-label="${escape(a.name)}" value="${j}" ${(g.sprite??13)===a.sprite?'checked':''}>${art(a)}</label>`).join('')}</fieldset>
+        <button type="button" class="apply">${i<0?'Add gift':'Save gift'}</button> <button type="button" class="cancel">Cancel</button>`;
+      editor.querySelector('.cancel').onclick=()=>edit(-1);
+      editor.querySelector('.apply').onclick=apply;
+      if(i===-1){
+        editor.innerHTML='<button type="button" class="add">+ Add gift</button> <button type="button" class="clear">Start fresh</button>';
+        editor.querySelector('.add').onclick=()=>edit(-2);
+        editor.querySelector('.clear').onclick=()=>{items=[];draw();edit(-2)};
+      }else form.elements.wish.focus();
+      draw();
+    }
+    function apply(){
+      if(!form.reportValidity())return;
+      const f=new FormData(form);
+      if(!f.get('wish').trim())return form.elements.wish.focus();
+      const a=samples.gifts[Number(f.get('artwork'))];
+      const entry={id:items[editing]?.id||'wish-'+crypto.randomUUID(),name:f.get('wish').trim(),description:f.get('why').trim(),category:f.get('group').trim()||'Wishes',sprite:a?.sprite??13,object:a?.object,url:safeUrl(f.get('shop'))};
+      if(editing<0)items.unshift(entry);else items[editing]=entry;
+      edit(-1);
+    }
+    list.onclick=e=>{
+      if(editing!==-1)return;
+      const d=e.target.dataset;
+      if(d.edit!==undefined)edit(+d.edit);
+      if(d.remove!==undefined){items.splice(+d.remove,1);draw()}
+    };
+    const draft=()=>({name:form.elements.owner.value.trim(),theme:form.elements.styleId.value,gifts:items});
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(editing!==-1)return apply();
+      if(!items.length||!draft().name)return form.elements.owner.focus();
+      localStorage.setItem(draftKey,JSON.stringify(draft()));
+      location.assign(location.pathname+'?demo&theme='+draft().theme);
+    };
+    form.querySelector('.download').onclick=()=>{
+      if(!form.reportValidity()||!draft().name)return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(draft(),null,2)],{type:'application/json'}));
+      link.download='wishlist.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+    edit(-1);dialog.showModal();
+  };
 }
