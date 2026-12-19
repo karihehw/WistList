@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 124">
+  <defs>
+    <linearGradient id="ribbon" x2="30%" y2="100%">
+      <stop stop-color="#f5b28e"/><stop offset=".42" stop-color="#dd8464"/><stop offset=".8" stop-color="#c9654c"/><stop offset="1" stop-color="#e39272"/>
+    </linearGradient>
+    <filter id="paint" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency=".56" numOctaves="3" seed="18" result="grain"/>
+      <feColorMatrix in="grain" type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".38"/></feComponentTransfer>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="soft-light"/>
+    </filter>
+  </defs>
+  <g fill="url(#ribbon)" filter="url(#paint)">
+    <path d="M77 46C114 49 131 30 155 19C187 5 211 17 240 2L230 12L243 14C211 31 186 16 157 27C122 42 110 58 77 55Z"/>
+    <path d="M67 53C49 53 44 65 35 81C25 99 10 105 2 121L17 116L20 123C22 111 37 105 45 91C56 74 58 64 75 58Z"/>
+    <path d="M77 51C48 22 19 27 15 44C9 66 44 71 77 54L71 49C43 59 20 58 23 45C28 35 50 37 77 54Z"/>
+    <path d="M74 51C89 17 112 11 122 24C137 44 102 58 76 55L78 49C105 48 125 35 115 29C105 22 89 32 79 52Z"/>
+    <path d="M77 53C86 62 90 80 104 92L99 85L109 86C96 73 96 63 84 52Z"/>
+    <path d="M69 46Q74 42 82 46L86 53Q83 61 75 61L68 56Z"/>
+  </g>
+  <g fill="none" stroke="#ffe0bc" stroke-linecap="round" opacity=".47">
+    <path d="M21 44Q35 29 64 47M89 35Q104 19 116 24M89 51C120 49 138 28 164 22S210 23 234 10M64 61Q51 65 43 85T12 113"/>
+    <path d="M72 47Q80 46 83 52M82 59Q89 65 95 78" stroke-width="1.4"/>
+  </g>
+</svg>
