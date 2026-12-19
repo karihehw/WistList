@@ -1,0 +1,14 @@
+{
+  "theme": "christmas",
+  "name": "Mia",
+  "gifts": [
+    {"id":"album","name":"Vinyl record","category":"Music","description":"Pick an album you’d play on a rainy Sunday.","sprite":0,"object":0},
+    {"id":"phones","name":"Headphones","category":"Music","description":"For music anywhere I go.","sprite":1,"object":1},
+    {"id":"book","name":"Green book","category":"Books","description":"Bookmark your favorite page for me.","sprite":3,"object":2},
+    {"id":"cup","name":"Tulip mug","category":"Home","description":"There’s room for one more mug.","sprite":4,"object":3},
+    {"id":"bar","name":"Chocolate","category":"Treats","description":"Extra points for sea salt.","sprite":5,"object":4},
+    {"id":"tea","name":"Tea tin","category":"Treats","description":"Something fruity for my afternoon break.","sprite":11,"object":5},
+    {"id":"glass","name":"Glass teacup","category":"Home","description":"I love watching the tea change color.","sprite":9,"object":6},
+    {"id":"lamp","name":"Book lamp","category":"Books","description":"Just one more chapter, I promise.","sprite":12,"object":7}
+  ]
+}

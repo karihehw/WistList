@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf6ed">
+  <title>WistList</title>
+  <meta name="description" content="A little tree of things I'd love. Pick a gift, leave a note, make a little magic.">
+  <link rel="stylesheet" href="style.css">
+
+  <link rel="preload" href="assets/gifts.png" as="image">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to gifts</a>
+  <header class="site-header">
+    <button class="bow-button" id="menu-toggle" aria-label="Open wishlist menu" aria-expanded="false" aria-controls="menu">
+      <img src="assets/painted-bow.svg" alt="" draggable="false">
+    </button>
+    <a class="back-link" href="#" hidden>← Back to tree</a>
+    <select id="themes" aria-label="Choose style"></select><div class="header-right"><span id="open-count" aria-live="polite"></span><button class="header-browse" data-action="list">Browse all gifts</button></div>
+    <nav id="menu" class="menu" hidden aria-label="Wishlist menu">
+      <button data-action="share">Copy wishlist link</button>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body></html>
