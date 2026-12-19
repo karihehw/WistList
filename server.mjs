@@ -11,7 +11,7 @@ const ids = new Set(gifts.map(g=>g.id));
 if (!name?.trim() || !ids.size || ids.size !== gifts.length ||
     gifts.some(g=>!(/^[a-z0-9-]+$/.test(g.id) && typeof g.id === 'string' && g.name?.trim() &&
       (g.object===undefined || Number.isInteger(g.object) && g.object>=0 && g.object<8) &&
-      (g.image ? /^[a-z0-9_-]+\.(png|webp)$/i.test(g.image) : Number.isInteger(g.sprite) && g.sprite>=0 && g.sprite<13))))
+      (g.image ? /^[a-z0-9_-]+\.(png|webp)$/i.test(g.image) : Number.isInteger(g.sprite) && g.sprite>=0 && g.sprite<=13))))
   throw Error('Check the name, unique gift IDs, and illustrations in public/wishlist.json');
 const dir = process.env.DATA_DIR || './data';
 mkdirSync(dir,{recursive:true,mode:0o700});

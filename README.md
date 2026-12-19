@@ -1,8 +1,25 @@
 # WistList
 
-Make a wishlist for friends and family. Choose a look, share one link, and let guests reserve gifts without creating accounts. Everyone sees the same availability across all seven styles.
+## [Try your own wishlist →](https://karihehw.github.io/WistList/)
 
-## Try it
+No install, account or credit card. Switch between seven styles and tap any gift to explore.
+
+1. Click **Make it yours** and type your name.
+2. Click **Start fresh** to replace the examples, or **+ Add gift** to keep them. Enter a gift name, choose a picture and optionally paste the shop link. Click **Add gift**.
+3. Click **Preview my list**. Return to **Make it yours** to edit a gift by name or remove it with ×.
+
+Your preview stays in this browser. Claims are simulated and reset on reload. Nobody receives a note. Sharing the demo URL opens the sample for other people.
+
+### Ready to share with friends?
+
+Click **Download list** in the editor. Give the downloaded wishlist.json and this prompt to your AI coding assistant.
+
+> Make my own copy of https://github.com/karihehw/WistList. Replace public/wishlist.json with my attached file. Check my gift links, run the tests and show me a preview. Help me publish a separate site with persistent storage for shared claims. Confirm any costs with me first. Keep my private information out of the repository.
+
+To update your own site later, use the same browser to edit your list, download it again and ask your assistant to replace the existing list and restart the site, keeping the existing data volume.
+
+<details>
+<summary>Developer setup and hosting options</summary>
 
 Copy this repo, install Node.js 24 or newer, run `npm start` and open [your local list](http://127.0.0.1:4174). No dependencies or API keys required. Run `npm test` to check claims and privacy with a temporary database.
 
@@ -49,3 +66,5 @@ Anyone with the link can see the gift list and reserve gifts. Claims do not veri
 ## License
 
 MIT for code and included artwork. [Cormorant Garamond](public/assets/cormorant-OFL.txt) is licensed under the SIL Open Font License. DynaPuff retains its [SIL Open Font License](public/assets/dynapuff-OFL.txt).
+
+</details>
