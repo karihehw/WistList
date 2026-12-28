@@ -22,13 +22,98 @@ const positions = [
 ];
 const hangingGifts = new Set([0, 1, 2, 3, 4, 5, 8, 11, 13, 14, 16, 17]);
 
-const samples=await (await fetch('wishlist.json')).json();
-const demo=location.hostname.endsWith('.github.io')||new URLSearchParams(location.search).has('demo');
-const draftKey='wistlist-preview-v1';
+const samples=await (await fetch('wishlist.json',{cache:'no-store'})).json();
+const params=new URLSearchParams(location.search);
+const live=params.get('list');
+const builder=!location.hostname.endsWith('.github.io')&&params.has('create');
+const randomKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+const visitor=localStorage.getItem('wistlist-key')||randomKey();
+localStorage.setItem('wistlist-key',visitor);
+const storageKey='manage:'+live;
+const incoming=location.hash.match(/^#edit=([a-f0-9]{64})$/)?.[1];
+if(live&&incoming)history.replaceState(null,'',location.pathname+location.search);
+let owner=incoming||localStorage.getItem(storageKey);
+let version,manager=false,notes=[];
+async function request(action,fields={}){
+  const r=await fetch('/api/lists',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,list:live,key:visitor,owner,version,...fields})});
+  const body=await r.json();
+  if(!r.ok)throw Error(body.disabled?'This site has not enabled live registries.':body.reserved?'Keep reserved gifts on your list.':r.status===409?'This list changed. Refresh and try again.':r.status===429?'Please wait a minute and try again.':'Could not open or save this list. Check the link and connection.');
+  return body;
+}
+async function loadList(){
+  try{
+    const result=await request('list');
+    manager=result.editor;
+    if(incoming&&!manager)throw Error('Invalid editing link. Ask the owner for a fresh copy.');
+    if(manager)localStorage.setItem(storageKey,owner);
+    version=result.version;
+    return result.data;
+  }catch(e){
+    main.textContent=e.message;
+    document.querySelector('header').hidden=true;
+    throw e;
+  }
+}
+const guestLink=id=>location.origin+location.pathname+'?list='+id;
+function showLinks(id,secret){
+  const d=document.createElement('dialog');
+  d.className='maker';
+  d.innerHTML='<header><h2>Share with guests</h2><button aria-label="Close">×</button></header><label>Guest link<input readonly></label><button class="apply">Copy guest link</button><p role="status"></p><details><summary>Private editing link</summary><p>Save this for yourself or your partner. Anyone with this link can edit gifts and read shared notes.</p><label>Private link<input readonly></label><button>Copy private link</button></details>';
+  document.body.append(d);
+  const values=[guestLink(id),guestLink(id)+'#edit='+secret];
+  d.querySelectorAll('input').forEach((field,i)=>{
+    field.value=values[i];
+    field.onclick=()=>field.select();
+    field.parentNode.nextElementSibling.onclick=async()=>{
+      field.select();
+      try{await navigator.clipboard.writeText(field.value);d.querySelector('[role=status]').textContent=i?'Private link copied.':'Guest link copied!'}
+      catch{d.querySelector('[role=status]').textContent='Copy the selected link.'}
+    };
+  });
+  d.querySelector('header button').onclick=()=>d.close();
+  d.onclose=()=>location.replace(guestLink(id));
+  d.showModal();
+  d.querySelector('.apply').click();
+}
+async function publish(data,share){
+  const secret=live?owner:randomKey();
+  const result=await request(live?'save':'create',{owner:secret,data});
+  const id=live||result.list;
+  localStorage.setItem('manage:'+id,secret);
+  version=result.version;
+  if(!live){
+    localStorage.removeItem(draftKey);
+    history.replaceState(null,'',guestLink(id));
+  }
+  if(share||!live)showLinks(id,secret);
+  else location.assign(guestLink(id));
+}
+
+const demo=!live&&(builder||location.hostname.endsWith('.github.io')||params.has('demo'));
+const oldDraftKey=builder?'wistlist-builder-v1':'wistlist-preview-v1';
+const draftFor=style=>oldDraftKey+(style==='wedding'?':wedding':':personal');
+let draftKey=draftFor(params.get('theme'));
+
 const shared=demo && location.hash.startsWith('#w=');
 const prefix=shared?location.hash.slice(1).split('!')[0]+'!':'';
 const route=()=>location.hash.slice(1+prefix.length);
-const artOptions=[...samples.gifts,{name:'Wrapped present',sprite:13}];
+const homeGifts=[
+ ['dutch-oven','Dutch oven','Kitchen','For Sunday stews and crusty loaves.'],
+ ['toaster','Two-slice toaster','Kitchen','For toast with salted butter and jam.'],
+ ['kettle','Electric kettle','Kitchen','A quiet start to our mornings.'],
+ ['coffee-maker','Coffee maker','Kitchen','Enough coffee for guests who stay the night.'],
+ ['plates','Scalloped dinner plates','Dining','A set of six for our first dinner party.'],
+ ['wine-glasses','Blush wine glasses','Dining','A pair for the everyday toasts.'],
+ ['bowl','Checkered serving bowl','Dining','For big salads and family-style pasta.'],
+ ['vase','Amber bud vase','Home','For flowers from the Sunday market.'],
+ ['sheets','Striped linen sheets','Home','A queen-size set for our bedroom.'],
+ ['towels','Cotton bath towels','Home','A set of plush towels in warm sand.'],
+ ['carry-on','Cabin suitcase','Travel','For our first trip as newlyweds.'],
+ ['weekender','Canvas weekender','Travel','For spontaneous weekends away.']
+].map(([id,name,category,description],i)=>({id,name,category,description,sprite:13,object:8+i}));
+// Shared URLs use array offsets. Keep the legacy illustration order intact.
+const artOptions=[...samples.gifts.filter(g=>!(g.object>=8)),{name:'Wrapped present',sprite:13},...homeGifts];
+const artworkIndex=g=>artOptions.findIndex(a=>g.object>=8?a.object===g.object:a.sprite===(g.sprite??13));
 async function unpack(){
   try{
     const token=prefix.slice(3,-1);
@@ -43,10 +128,10 @@ async function unpack(){
       if((size+=value.length)>250000){await reader.cancel();throw Error()}
       chunks.push(value);
     }
-    const [owner,style,rows]=JSON.parse(await new Blob(chunks).text());
+    const [owner,style,rows,date="",message="",entrance="floral",thanks="",photo=""]=JSON.parse(await new Blob(chunks).text());
     const valid=(s,n)=>typeof s==='string'&&s.length<=n;
     if(!valid(owner,35)||!owner.trim()||!valid(style,20)||!Array.isArray(rows)||!rows.length||rows.length>200)throw Error();
-    return {name:owner,theme:style,gifts:rows.map(([title,description,category,url,index],i)=>{
+    return {name:owner,theme:style,entrance,thanks:String(thanks),photo,date:String(date),message:String(message),gifts:rows.map(([title,description,category,url,index],i)=>{
       if(!valid(title,80)||!valid(description,240)||!valid(category,35)||!valid(url,4096)||!Number.isInteger(index)||!artOptions[index])throw Error();
       const {object,sprite}=artOptions[index];
       return {id:'gift-'+i,name:title,description,category,url:safeUrl(url),object,sprite};
@@ -68,8 +153,8 @@ async function shareList(list){
   copy.disabled=true;
   dialog.showModal();
   try{
-    const rows=list.gifts.map(g=>[g.name,g.description||'',g.category||'',g.url||'',artOptions.findIndex(a=>a.sprite===g.sprite)]);
-    const json=JSON.stringify([list.name,list.theme,rows]);
+    const rows=list.gifts.map(g=>[g.name,g.description||'',g.category||'',g.url||'',artworkIndex(g)]);
+    const json=JSON.stringify([list.name,list.theme,rows,list.date,list.message,list.entrance,list.thanks,list.photo]);
     const data=new Blob([json]);
     if(data.size>250000||rows.length>200||rows.some(r=>r[3].length>4096||r[4]<0))throw Error();
     const stream=data.stream().pipeThrough(new CompressionStream('deflate'));
@@ -89,18 +174,51 @@ async function shareList(list){
     status.textContent='Couldn’t create a link. Try a shorter list or a newer browser.';
   }
 }
-const config=shared?await unpack():demo&&localStorage.getItem(draftKey)?JSON.parse(localStorage.getItem(draftKey)):samples;
-const {name,gifts,theme:defaultTheme}=config;
-const noteKey=demo?'preview-note-':'note-';
-
-document.title = name+'’s Wishlist';
-const claims=new Map();
-const keyName='wistlist-key';
-let key=localStorage.getItem(keyName);
-if(!key) {
-  key=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
-  localStorage.setItem(keyName,key);
+const registrySample={entrance:params.get('entrance')||'floral',name:'Alex & Sam',theme:'wedding',date:'2027-06-05',gifts:[
+  [3,'Breakfast mugs','For slow Sundays and second cups.'],
+  [0,'A record for two','Pick a song that reminds you of us.'],
+  [7,'Reading lamp','For our little reading corner.'],
+  [6,'Glass teacups','For tea together after dinner.'],
+  [2,'Your favorite cookbook','Mark a recipe we should try first.'],
+  [5,'Loose-leaf tea','Something to brew on our first morning home.']
+].map(([i,name,description])=>({...samples.gifts[i],name,description})).concat(homeGifts)};
+const example=params.get('theme')==='wedding'&&samples.gifts.length>=8?registrySample:samples;
+// Separate drafts by audience. Only migrate verbatim starter copy.
+const personalCatalog=[...samples.gifts,
+  {...homeGifts[10],description:'I like to travel with just a carry-on.'},
+  {...homeGifts[11],description:'For my weekend train trips.'}];
+const weddingCatalog=[...registrySample.gifts,
+  {id:'phones',name:'Headphones',description:'For listening while one of us is asleep.'},
+  {id:'bar',name:'Chocolate',description:'A little treat for us to share after dinner.'}];
+function starterCopy(g, wedding){
+  const from=wedding?personalCatalog:weddingCatalog;
+  const to=wedding?weddingCatalog:personalCatalog;
+  const original=from.find(a=>a.name===g.name && a.description===g.description);
+  const target=original && to.find(a=>a.id===original.id);
+  return target?{...g,name:target.name,description:target.description}:g;
 }
+function previewConfig(){
+  const legacy=localStorage.getItem(oldDraftKey);
+  if(legacy){
+    const old=JSON.parse(legacy);
+    const destination=draftFor(old.theme);
+    if(!localStorage.getItem(destination)){
+      localStorage.setItem(destination,legacy);
+      localStorage.removeItem(oldDraftKey);
+    }
+    if(!params.has('theme'))draftKey=destination;
+  }
+  const saved=localStorage.getItem(draftKey);
+  return saved?JSON.parse(saved):example;
+}
+const config=live?await loadList():shared?await unpack():demo?previewConfig():example;
+if(config!==example)config.gifts=config.gifts.map(g=>starterCopy(g,config.theme==='wedding'));
+const {name,gifts,theme:defaultTheme}=config;
+const noteKey=live?'note-'+live+'-':demo?'preview-note-':'note-';
+
+document.title = defaultTheme==='wedding'?name+' · Wedding Registry':name+'’s Wishlist';
+const claims=new Map();
+const key=visitor;
 let revision=0;
 async function sync(action='list',id,note) {
   if(demo){
@@ -109,6 +227,15 @@ async function sync(action='list',id,note) {
     return;
   }
   const ticket=++revision;
+  if(live){
+    const result=await request(action,{id,note});
+    if(ticket!==revision)return;
+    if(result.version!==version&&!document.querySelector('dialog[open],#letter')){location.reload();return}
+    notes=result.claims.filter(c=>c.note);
+    claims.clear();
+    for(const row of result.claims)claims.set(row.id,row.mine);
+    return;
+  }
   const response=await fetch('/api/claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,key,note})});
   if(!response.ok && response.status!==409) throw Error('Connection failed. Please try again.');
   const rows=await response.json();
@@ -117,10 +244,10 @@ async function sync(action='list',id,note) {
   for(const row of rows) claims.set(row.id,row.mine);
   if(!response.ok) throw Error('That claim has changed. Please check the tree.');
 }
-const themes = {christmas:'Christmas Morning',deck:'The Deck',somewhere:'Somewhere',archive:'The Wish Archive',sunday:'The Sunday Edition',still:'Still Life',snow:'Snow Globe'};
+const themes = {christmas:'Christmas Morning',deck:'The Deck',somewhere:'Somewhere',archive:'The Wish Archive',sunday:'The Sunday Edition',still:'Still Life',snow:'Snow Globe',wedding:'Wedding Registry'};
 const query = new URLSearchParams(location.search);
 const validTheme = value=>Object.hasOwn(themes,value);
-let theme = [query.get('theme'),defaultTheme,'christmas'].find(validTheme);
+let theme = [live||shared?defaultTheme:query.get('theme'),defaultTheme,'christmas'].find(validTheme);
 const picker=document.querySelector('#themes');
 for(const [id,title] of Object.entries(themes)) picker.add(new Option(title,id));
 picker.value=theme;
@@ -134,13 +261,306 @@ function tint(i){
 }
 function setTheme(){
   main.replaceChildren();
-  theme=picker.value;
+  theme=picker.value;opened=browsing=false;
   query.set('theme',theme);
+  if(!live&&!shared && (theme==='wedding')!==(defaultTheme==='wedding')){
+    location.assign('?'+query);return;
+  }
   history.replaceState(null,'','?'+query+location.hash);
   render();
 }
 picker.onchange=setTheme;
 const pad=n=>String(n).padStart(2,'0');
+const entrances={floral:'Amore',lace:'French Lace',cake:'Cut the Cake'};
+let invitation=Object.hasOwn(entrances,config.entrance)?config.entrance:'floral';
+let opened=false;
+const coverArt={floral:'gates',lace:'heirloom',cake:'gateau',stairs:'deco'};
+const settingArt={floral:'gates',lace:'batiste',cake:'portico',stairs:'deco'};
+function silkBow(){
+  return `<svg viewBox="0 0 400 200" class="silk" aria-hidden="true">
+    <defs>
+      <linearGradient id="grain" x2="0" y2="1">
+        <stop stop-color="#29100a"/><stop offset=".14" stop-color="#673820"/><stop offset=".26" stop-color="#bd805d"/><stop offset=".34" stop-color="#8e5336"/><stop offset=".62" stop-color="#401a0d"/><stop offset=".9" stop-color="#26100a"/><stop offset="1" stop-color="#89523b"/>
+      </linearGradient>
+    </defs>
+    ${[-1,1].map(side=>`<g transform="translate(200 48) scale(${side} 1)">
+      <rect class="band" width="1300" y="-11" height="22" fill="url(#grain)"/>
+      <g fill="none" class="strand">
+        <path stroke="#3a1a0b" stroke-width="20"/>
+        <path stroke="url(#grain)" stroke-width="18"/>
+      </g>
+    </g>`).join('')}
+    <image class="knot" href="assets/silk-bow.png" x="100" y="-7" width="200" height="110"/>
+  </svg>`;
+}
+function confection(){
+  return `<div class="confection" aria-hidden="true">
+    <img src="assets/cut.jpg" alt="">
+    <img class="whole" src="assets/gateau.jpg" alt="">
+    <div class="portion"><img src="assets/gateau.jpg" alt="">
+    <svg viewBox="0 0 200 300"><defs>
+    <pattern id="filling" width="50" height="20" patternUnits="userSpaceOnUse" patternTransform="skewY(19)">
+      <rect width="50" height="20" fill="#edbd79"/><rect width="50" height="6" fill="#fff0ce"/><rect y="6" width="50" height="4" fill="#8b2419"/>
+    </pattern>
+    <filter id="crumb"><feTurbulence baseFrequency=".86" numOctaves="3" result="n"/><feComposite in="n" in2="SourceGraphic" operator="in" result="grainy"/><feBlend in="SourceGraphic" in2="grainy" mode="soft-light"/></filter>
+    </defs><path filter="url(#crumb)" fill="url(#filling)" d="M112 121L105 194L84 182L84 133Z"/></svg></div>
+  </div>`;
+}
+function fountain(){
+  return `<svg class="cascade" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+  ${[[696,207,31,260],[696,279,62,343]].map(([x,y,r,end])=>Array.from({length:23},(_,i)=>{
+    const a=(i-11)/11;
+    return `<path style="animation-delay:-${i*.07}s" d="M${x+a*r} ${y+6*(1-a*a)} q${a*9} -3 ${a*12} ${end-y}"/>`;
+  }).join('')).join('')}</svg>`;
+}
+function weddingCover(when){
+  const choice=!live&&!shared&&demo?`<div class="entrances">${Object.entries(entrances).map(([k,v])=>`<button data-entrance="${k}" aria-pressed="${k===invitation}">${v}</button>`).join('')}</div>`:'';
+  const src=config.photo;
+  const photo=typeof src==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(src)?src:`assets/${{floral:'gates',lace:'batiste',cake:'portico',stairs:'deco'}[invitation]}.jpg`;
+  const art='assets/'+coverArt[invitation]+'.jpg';
+  const hint={floral:'Pull the silk ribbon ↓',lace:'Part the lace ↔',cake:'Slide the server ←',stairs:'Sweep up the stairs ↑'}[invitation];
+  const prop=invitation==='floral'?silkBow():
+    invitation==='cake'?`<img class="server" src="assets/argento.png" draggable="false" alt="">`:'';
+  return `<section class="gallery vows invitation ${invitation}">${choice}
+  <div class="stagebook ${opened?'revealed':''}">
+    <div class="datepage${photo.startsWith('assets/')?' stationery':''}"><img class="date-bleed" src="${photo}" alt=""><img class="couple-image" src="${photo}" alt=""><div class="datecopy">
+      <div class="occasion">${when?'Save the date':'We’re getting married'}</div>
+      <h1>${escape(name)}</h1><div class="occasion">${when}</div>
+      <button class="registry-link">Our registry ↓</button></div></div>
+    <button class="replay">Replay invitation</button>
+    ${opened?'':`<div class="curtain">
+      ${invitation==='cake'?confection():`<div class="leaf"><img src="${art}" alt=""></div><div class="leaf"><img src="${art}" alt=""></div>`}
+      <div class="covernames" data-long="${name.length>17}">${escape(name)}</div>
+      <button class="grip" aria-label="${hint}">${prop}</button>
+      <div class="cue">${hint}</div>
+      <button class="skip-date">View registry</button>
+    </div>`}
+  </div>
+  ${setting()}</section>`;
+}
+function celebrate(id){
+  const box=main.querySelector('.thanks');
+  box.querySelector('button').onclick=e=>{
+    const card=box.querySelector('article');
+    card.hidden=!card.hidden;
+    e.currentTarget.setAttribute('aria-expanded',String(!card.hidden));
+    e.currentTarget.textContent=card.hidden?'Open card':'Close card';
+  };
+  box.querySelector('button').focus({preventScroll:true});
+  if(reducedMotion.matches)return;
+  for(let i=0;i<30;i++){
+    const bit=document.createElement('i');
+    bit.style.left=Math.random()*100+'%';
+    box.append(bit);
+    bit.animate([{transform:'translateY(-20px)'},{transform:'translateY(70svh) rotate(420deg)',opacity:0}],
+      {duration:1400+Math.random()*900,delay:Math.random()*400,fill:'both'}).finished.then(()=>bit.remove());
+  }
+}
+function thankYou(id){
+  return `<section class="thanks"><h1>Gift claimed</h1>
+    <div class="parcel"><article hidden>${escape(config.thanks||'Thank you for being part of our story. We’re so grateful to celebrate with you!')}<br>♡ ${escape(name)}</article></div>
+    <button class="button coral" aria-expanded="false">Open card</button>
+    <a href="#note/${id}">Leave a note</a><a href="#">Back to registry</a></section>`;
+}
+let browsing=false;
+const settings={
+  lace:[[25,53],[50,51],[75,53],[25,79],[50,77],[75,79]],
+  floral:[[26,53],[49,51],[72,53],[26,79],[49,77],[72,79]],
+  cake:[[26,68],[50,67],[74,68],[20,84],[45,85],[72,84]],
+  stairs:[[44,43],[62,51],[30,60],[55,70],[78,80],[27,85]]
+};
+// Positions mark the base of each gift. Stagger the rows for the two table shapes.
+const banquet=[
+ [13,60,15,59],[27,59,38,58],[41,61,61,59],[56,60,84,58],[70,61,10,69],[84,60,30,68],
+ [9,74,50,70],[23,73,70,68],[37,75,90,69],[51,73,11,81],[66,74,31,79],[80,73,51,81],
+ [16,87,71,79],[30,86,90,80],[45,87,16,90],[59,86,38,91],[74,87,62,90],[89,86,84,91]
+];
+function sceneGifts(){
+  const stacked=invitation==='cake' && gifts.length>6 && gifts.length<=banquet.length;
+  return gifts.map((gift,i)=>{
+    const [x,y,mx,my]=stacked?banquet[i]:settings[invitation][i]||[50,50];
+    const mobile=stacked?`--mx:${mx}%;--my:${my}%;`:'';
+    const delay=(i*7%18)*135;
+    const taken=claims.has(gift.id);
+    const label=escape(gift.name)+(taken?' · Taken':'');
+    return `<button class="keepsake${stacked?" stacked":""}" style="${mobile}--gx:${x}%;--gy:${y}%;--wait:${delay}ms" data-gift="${gift.id}" aria-label="${label}">
+      ${taken?'<span class="wrapped"></span>':art(gift)}<span class="tag">${label}</span></button>`;
+  }).join('');
+}
+function setting(){
+  return `<div class="collection" hidden>
+    <div class="panorama"><img alt="" src="assets/${settingArt[invitation]}.jpg"></div>
+    <div class="still-set${gifts.length>(invitation==='cake'?banquet.length:6)?' full-set':''}">
+      <img class="scenery" alt="" src="assets/${settingArt[invitation]}.jpg">
+      <div class="lightfall"></div>
+      <div class="atmosphere" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i style="--u:${(i*37+11)%100}%;--v:${(i*23+14)%67}%;--offset:${-i*1.23}s"></i>`).join('')}</div>
+      <header><h2 tabindex="-1">${invitation==='cake'?`<svg viewBox="0 0 300 105" role="img" aria-label="Our registry"><defs><filter id="charcoal" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".76" numOctaves="3" seed="8" result="dust"/>
+        <feColorMatrix in="dust" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 2.6 0 0 -.37"/>
+        <feComposite in="SourceGraphic" operator="in"/>
+      </filter></defs><path id="oak-title" fill="none" d="M44 108 Q150 -14 256 108"/><text><textPath href="#oak-title" startOffset="50%" text-anchor="middle">Our registry</textPath></text></svg>`:'Our registry'}</h2><p>${escape(config.message||(invitation==='cake'?'Your company means the world to us. Here are a few wishes for our home.':'Your company means the world to us. If you’d like to give a gift, we’d love something for our home together.'))}</p></header>
+      <div class="arrangement">${sceneGifts()}</div>
+      <footer><button data-list-all>Browse all gifts (${gifts.length})</button></footer>
+    </div></div>`;
+}
+
+function bindCover(section){
+  const scene=section.querySelector('.stagebook');
+  const collection=section.querySelector('.collection');
+  const trigger=section.querySelector('.grip');
+  const reveal=section.querySelector('.registry-link');
+  const replay=section.querySelector('.replay');
+  collection.querySelector('[data-list-all]').onclick=()=>navigate('list');
+  const reset=()=>{opened=browsing=false;showGallery();window.scrollTo(0,0)};
+  replay.onclick=reset;
+  for(const b of section.querySelectorAll('[data-entrance]'))b.onclick=()=>{
+    document.body.dataset.invite=invitation=b.dataset.entrance;
+    reset();
+  };
+  function browse(scroll){
+    browsing=opened=true;
+    scene.classList.add('revealed');
+    scene.querySelector('.curtain')?.remove();
+    collection.hidden=false;
+    if(invitation==='cake'){
+      const note=collection.querySelector('header p');
+      const fitNote=()=>{
+        if(!note.isConnected)return;
+        note.style.removeProperty('font-size');
+        for(let size=8;size>=4 && note.scrollHeight>note.clientHeight+1;size-=.25){
+          note.style.fontSize='max(13px,'+size+'cqw)';
+        }
+      };
+      fitNote();
+      document.fonts.ready.then(fitNote);
+    }
+    scene.classList.remove('opening');
+    collection.classList.toggle('raining',scroll&&!reducedMotion.matches);
+    if(scroll)setTimeout(()=>collection.classList.remove('raining'),5000);
+    if(scroll){
+      collection.querySelector('h2').focus({preventScroll:true});
+      collection.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth'});
+    }
+  }
+  reveal.onclick=()=>browse(true);
+  if(opened&&browsing)browse(false);
+  if(!trigger)return;
+  section.querySelector('.skip-date').onclick=()=>browse(true);
+  const silk=trigger.querySelector('.silk');
+  let start,side=1;
+  const paint=(x,y,p)=>{
+    const style=scene.style;
+    style.setProperty('--p',p);
+    style.setProperty('--cut',Math.max(0,(p-.32)/.68));
+    if(invitation==='lace'){
+      const curve=Array.from({length:33},(_,i)=>{
+        const t=i/32;
+        return (50-p*(7+27*Math.sin(Math.PI*t)**2+1.1*Math.sin(t*22)))+'% '+100*t+'%';
+      });
+      for(const [index,panel] of scene.querySelectorAll('.leaf').entries()){
+        const edge=index?curve.map(v=>{const [x,y]=v.split(' ');return (100-parseFloat(x)-.12)+'% '+y}):curve;
+        const outside=index?'100%':'0%';
+        panel.style.clipPath='polygon('+outside+' 0%,'+edge.join(',')+','+outside+' 100%)';
+      }
+    }
+    if(!silk)return;
+    const scale=400/silk.getBoundingClientRect().width;
+    for(const [i,g] of silk.querySelectorAll('.strand').entries()){
+      const selected=(i?1:-1)===side;
+      const dx=selected?x*scale*side:0,dy=selected?y*scale:0;
+      const endX=99+dx, endY=106+dy;
+      const d=`M0 0 C${46+dx*.28} ${20+dy*.25} ${endX-54+p*28} ${endY-4-p*25} ${endX} ${endY}`;
+      for(const path of g.children)path.setAttribute('d',d);
+
+    }
+  };
+  paint(0,0,0);
+  function finish(){
+    if(opened)return;
+    opened=true;
+    scene.classList.remove('dragging');
+    scene.classList.add('opening');
+    if(!start&&scene.style.getPropertyValue('--p')!=='1')paint(0,70,1);
+    setTimeout(()=>{
+      if(!scene.isConnected)return;
+      scene.classList.add('revealed');
+      scene.classList.remove('opening');
+      scene.querySelector('.curtain')?.remove();
+      if(!browsing)reveal.focus({preventScroll:true});
+    },reducedMotion.matches?0:invitation==='lace'?1800:1250);
+  }
+  trigger.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||opened)return;
+    start=[e.clientX,e.clientY];
+    side=e.clientX<trigger.getBoundingClientRect().left+trigger.offsetWidth/2?-1:1;
+    trigger.setPointerCapture(e.pointerId);
+    scene.classList.add('dragging');
+  };
+  trigger.onpointermove=e=>{
+    if(!start||!trigger.hasPointerCapture(e.pointerId))return;
+    const x=e.clientX-start[0],y=e.clientY-start[1];
+    const distance=invitation==='stairs'?Math.max(0,-y):invitation==='floral'?Math.hypot(x,y):invitation==='cake'?Math.max(0,-x):Math.abs(x);
+    const p=Math.min(1,distance/Math.min(118,scene.offsetWidth*.25));
+    if(!reducedMotion.matches)paint(x,y,p);
+    if(p===1){finish();start=null}
+  };
+  trigger.onlostpointercapture=()=>{
+    if(!start)return;
+    start=null;
+    scene.classList.remove('dragging');
+    paint(0,0,0);
+  };
+  trigger.onclick=e=>{if(e.detail===0||reducedMotion.matches)finish()};
+  trigger.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();finish()}};
+  trigger.onpointerup=e=>{
+    if(start&&invitation==='lace'&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<5){start=null;finish();return}
+    if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<7){
+      scene.classList.add('hinting');
+      setTimeout(()=>scene.classList.remove('hinting'),850);
+    }
+  };
+}
+function bindMotion(section){
+  if(theme==='wedding')bindCover(section);
+  if(theme==='snow'){
+    const glass=section.querySelector('.glass');
+    const pause=document.createElement('button');
+    pause.className='spin-control';
+    pause.textContent='Pause rotation';
+    pause.onclick=()=>{pause.textContent=glass.classList.toggle('paused')?'Resume rotation':'Pause rotation'};
+    section.append(pause);
+  }
+  if(!['deck','still'].includes(theme))return;
+  const layer=section.querySelector('.tiles');
+  let active;
+  function reset(){
+    active?.classList.remove('raised');
+    active=null;
+    section.removeAttribute('style');
+  }
+  section.addEventListener('pointerleave',reset);
+  section.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch'||reducedMotion.matches)return;
+    const rect=section.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+    const prop=(k,v)=>section.style.setProperty('--'+k,v);
+    prop('lightX',x*100+'%');prop('lightY',y*100+'%');
+    prop('pan',(x-.5)*32+'px');prop('rise',(y-.5)*22+'px');
+    prop('sx',(0.5-x)*44+'px');prop('sy',22-y*14+'px');
+    const tile=e.target.closest('.tile');
+    if(active!==tile){active?.classList.remove('raised');active=tile;active?.classList.add('raised')}
+    if(!tile)return;
+    const r=tile.getBoundingClientRect();
+    prop('yaw',((e.clientX-r.left)/r.width-.5)*18+'deg');
+    prop('pitch',(.5-(e.clientY-r.top)/r.height)*14+'deg');
+  });
+  layer.addEventListener('pointerleave',reset);
+  if(theme==='deck')layer.addEventListener('click',e=>{
+    const b=e.target.closest('[data-card].raised');
+    if(b&&e.pointerType!=='touch'&&e.detail>0){e.stopPropagation();navigate('gift/'+gifts[Number(b.dataset.card)].id)}
+  });
+}
+
 function showGallery(enter = false) {
   main.innerHTML = gallery();
   const title = main.querySelector('h1');
@@ -169,7 +589,8 @@ function showGallery(enter = false) {
   }
   split(title);
   if (enter) title.classList.add('enter');
-  const section = title.parentElement;
+  const section = title.closest('.gallery');
+  bindMotion(section);
   function lift(e) {
     if (e.pointerType === 'touch' || reducedMotion.matches) return;
     const positions = glyphs.map(g => g.getBoundingClientRect());
@@ -230,12 +651,12 @@ let night=false, direction=1, lastGlobeGift, justWrapped;
 function snowHome(title){
   const rows=Math.ceil(Math.sqrt(gifts.length*.75));
   const cols=Math.ceil(gifts.length/rows);
-  const size=Math.min(72/cols,54/rows,32);
+  const size=Math.min(54/cols,46/rows,12);
   const items=gifts.map((g,i)=>{
     const row=Math.floor(i/cols), count=Math.min(cols,gifts.length-row*cols);
-    const x=50+(i%cols-(count-1)/2)*Math.min(25,70/cols);
-    const y=27+(row+.5)*51/rows;
-    return `<button class="mini ${justWrapped===g.id?'wrapped':''}" data-gift="${g.id}" aria-label="${escape(g.name)}${claims.has(g.id)?', taken':''}" style="left:${x}%;top:${y}%;width:${size}%">${claims.has(g.id)?sprite(13):art(g)}</button>`;
+    const x=50+(i%cols-(count-1)/2)*Math.min(48/Math.max(1,cols-1),54/cols);
+    const y=47+(row-(rows-1)/2)*Math.min(36/Math.max(1,rows-1),46/rows);
+    return `<button class="mini ${justWrapped===g.id?'just-wrapped':''}" data-gift="${g.id}" aria-label="${escape(g.name)}${claims.has(g.id)?', taken':''}" style="--item-size:${size};--phase:${(i%cols)/count*360+row*41}deg;--radius:${count===1?0:row===0?20:24}%;left:${x}%;top:${y}%;width:${size}%">${claims.has(g.id)?sprite(13):art(g)}</button>`;
   }).join('');
   justWrapped=null;
   return `<section class="gallery winter"><h1>${title}</h1>
@@ -276,7 +697,6 @@ function snowScene(gift){
       if(reducedMotion.matches||e.pointerType==='touch')return;
       const x=(e.clientX/innerWidth-.5);
       glass.style.setProperty('--tilt',x*9+'deg');
-      glass.style.setProperty('--drift',x*12+'px');
       glass.style.setProperty('--shine',30+x*40+'%');
     };
     host.onpointerleave=()=>glass.removeAttribute('style');
@@ -310,7 +730,7 @@ function gallery(){
   const tabs=theme==='archive'?`<div class="tabs">${folders.map((f,i)=>`<button data-tab="${i}" aria-pressed="${i===folder}">${escape(f)}</button>`).join('')}</div>`:'';
   const controls=theme==='deck'?`<div class="steps"><button aria-label="Previous gift" data-step="-1">←</button><button aria-label="Next gift" data-step="1">→</button></div><div class="swatches">${colors.map((c,i)=>`<button aria-label="${['Rose','Sky','Sage','Lilac','Peach'][i]} palette" style="background:${c}" data-color="${i}"></button>`).join('')}</div>`:'';
   const spots=[[14,14],[15,76],[34,80],[83,24],[88,53],[59,53],[77,84],[14,47]];
-  const tiles=gifts.map((g,i)=>{
+  const tiles=theme==='wedding'?[]:gifts.map((g,i)=>{
     if(theme==='archive'&&(g.category||'Wishes')!==folders[folder])return '';
     const d=(i-card+gifts.length+Math.floor(gifts.length/2))%gifts.length-Math.floor(gifts.length/2);
     if(theme==='deck'&&Math.abs(d)>4)return '';
@@ -323,8 +743,13 @@ function gallery(){
     </button>`;
   });
   const groups=[];
+  if(theme==='wedding'){
+    const date=Date.parse(config.date+'T12:00:00Z');
+    const when=Number.isFinite(date)?new Date(date).toLocaleDateString('en-US',{timeZone:'UTC',dateStyle:'long'}):'';
+    return weddingCover(when);
+  }
   if(theme==='somewhere'){
-    for(let i=0;i<tiles.length;i+=8)groups.push(`<div class="meadow">${tiles.slice(i,i+8).join('')}</div>`);
+    for(let i=0;i<tiles.length;i+=8)groups.push(`<div class="meadow"><div class="clouds"></div>${tiles.slice(i,i+8).join('')}</div>`);
   }
   return `<section class="gallery">${heading}${tabs}<div class="tiles">${groups.length?groups.join(''):tiles.join('')}</div>${controls}</section>`;
 }
@@ -343,6 +768,10 @@ document.addEventListener('keydown',e=>{
 });
 
 function art(gift) {
+  if(!gift.image && Number.isInteger(gift.object) && gift.object>=8 && gift.object<8+homeGifts.length){
+    const i=gift.object-8;
+    return `<span aria-hidden="true" class="sprite" style="background-image:url(assets/registry-${Math.floor(i/4)}.png);background-size:200% 200%;background-position:${i%2*100}% ${Math.floor(i%4/2)*100}%"></span>`;
+  }
   if(!gift.image && Number.isInteger(gift.object) && (theme!=='christmas'||gift.object===1)){
     const i=gift.object;
     return `<span aria-hidden="true" class="sprite object" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></span>`;
@@ -433,13 +862,14 @@ function render(){
   const list=view==='wrapped'||view==='list';
   const tree=!gift&&!list;
   document.querySelector('.back-link').hidden=tree;
-  menuToggle.hidden=!tree||demo;
+  menuToggle.hidden=!tree||demo||!!live;
   document.querySelector('.header-browse').hidden=!tree;
   document.querySelector('#open-count').textContent=shared?gifts.length+(gifts.length===1?' gift':' gifts'):(gifts.length-claims.size)+' of '+gifts.length+' still open';
   document.body.dataset.theme=theme;
+  document.body.dataset.invite=theme==='wedding'?invitation:'';
   document.body.classList.toggle('midnight',theme==='snow'&&night&&tree);
-  document.querySelector('.back-link').textContent=theme==='christmas'?'← Back to tree':theme==='snow'?'← Back to globe':'← Back to wishes';
-  picker.hidden=!tree||shared;
+  document.querySelector('.back-link').textContent=theme==='christmas'?'← Back to tree':theme==='wedding'?'← Back to registry':theme==='snow'?'← Back to globe':'← Back to wishes';
+  picker.hidden=!tree||shared||!!live;
   if(shared)document.querySelector('.back-link').href='#'+prefix;
   if(tree&&theme!=='christmas'){
     showGallery(!main.querySelector('.gallery') || picker===document.activeElement);
@@ -451,12 +881,16 @@ function render(){
     startWind();
     animateTitle();
     animateGiftArrival();
+  } else if(theme==='wedding'&&view==='thanks'&&claims.get(id)){
+    main.innerHTML=thankYou(id);
+    celebrate(id);
   } else main.innerHTML=view==='note'&&claims.get(id)?noteView(gift):detail(gift);
   if(theme==='snow'&&main.querySelector('.detail')){
     main.querySelector('.detail').insertAdjacentHTML('afterbegin','<div class="flakes"></div>');
     snowScene(gift);
   }
   window.scrollTo(0,0);
+  if(theme==='wedding'&&tree&&opened&&browsing)main.querySelector('.collection')?.scrollIntoView({behavior:'instant'});
 }
 
 let busy=false;
@@ -465,6 +899,7 @@ document.addEventListener('click',async event=>{
   if(!button||busy)return;
   const data=button.dataset;
   if(button===menuToggle) return setMenu(menu.hidden);
+  if(data.action==='list'&&theme==='wedding'){main.querySelector('.registry-link')?.click();return}
   if(data.action==='list') return navigate('list');
   if(data.action==='share'){
     setMenu(false);
@@ -476,7 +911,9 @@ document.addEventListener('click',async event=>{
   if(data.tab!==undefined){folder=Number(data.tab);showGallery();return}
   if(data.card!==undefined)return turn(Number(data.card)-card);
   if(data.step)return turn(Number(data.step));
-  if(data.gift)return navigate('gift/'+data.gift);
+  if(data.gift){
+    return navigate('gift/'+data.gift);
+  }
   if ('openLetter' in data || 'closeLetter' in data) {
     const opening = 'openLetter' in data;
     const layout = document.querySelector('.note-layout');
@@ -496,6 +933,15 @@ document.addEventListener('click',async event=>{
   try {
     if(data.claim){
       await sync('claim',data.claim);
+      if(theme==='wedding'&&claims.get(data.claim)&&!reducedMotion.matches){
+        const item=main.querySelector('.detail-art');
+        if(item){
+          await item.animate([{scale:'1'},{scale:'.08',rotate:'-8deg'}],300).finished;
+          item.innerHTML='<span class="wrapped"></span>';
+          await item.animate([{scale:'.08'},{scale:'1.07'},{scale:'1'}],560).finished;
+          if(!item.isConnected)return;
+        }
+      }
       if(theme==='snow'){
         justWrapped=data.claim;
         const item=main.querySelector('.detail-art .sprite');
@@ -505,8 +951,8 @@ document.addEventListener('click',async event=>{
           await main.querySelector('.detail-art .sprite')?.animate([{transform:'scale(.1)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],500).finished;
         }
       }
-      navigate('note/'+data.claim);
-      toast('Gift claimed.');
+      navigate((theme==='wedding'?'thanks/':'note/')+data.claim);
+      if(theme!=='wedding')toast('Gift claimed.');
     } else if(data.undo){
       await sync('undo',data.undo);
       localStorage.removeItem(noteKey+data.undo);
@@ -520,16 +966,17 @@ document.addEventListener('click',async event=>{
       navigate();
       toast(demo?'Preview saved. No note was sent.':share&&note?'Note shared.':'Gift claimed.');
     }
-  } catch(error){render();toast(error.message)}
+  } catch(error){if(live)await sync().catch(()=>{});render();toast(error.message)}
   finally {busy=false}
 });
 window.addEventListener('hashchange',()=>{
+  if(live&&location.hash.startsWith('#edit='))return location.reload();
   if(demo && (shared?!location.hash.startsWith('#'+prefix):location.hash.startsWith('#w=')))location.reload();
   else render();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 async function refresh(){
-  if(busy||document.hidden||document.querySelector('#letter'))return;
+  if(busy||main.querySelector('.opening,.thanks')||(document.hidden&&main.children.length)||document.querySelector('#letter, dialog[open]'))return;
   const before=JSON.stringify([...claims]);
   try{
     await sync();
@@ -542,7 +989,13 @@ if(shared){
   banner.className='trybar';
   banner.innerHTML='<span>Shared wishlist</span><a href="?demo">Make your own ↗</a>';
   document.body.prepend(banner);
-}else if(demo)startEditor();else setInterval(refresh,15000);
+ }else{
+  if(demo||manager)startEditor();
+  if(!demo){
+    setInterval(refresh,live?4000:15000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+  }
+}
 function noteView(gift) {
   const draft=localStorage.getItem(noteKey+gift.id)||'';
   const credit=gift.name;
@@ -724,7 +1177,12 @@ function startEditor(){
   bar.className='trybar';
   bar.innerHTML='<span>Preview</span><button>Make it yours</button><button class="share">Share ↗</button>';
   document.body.prepend(bar);
-  bar.querySelector('.share').onclick=()=>shareList({name,theme,gifts});
+  if(builder)bar.querySelector('.share').textContent='Create & share';
+  if(manager){
+    bar.querySelector('span').textContent='Owner';
+    bar.querySelector('button').textContent='Edit list';
+  }
+  bar.querySelector('.share').onclick=()=>manager?showLinks(live,owner):builder?publish({...config,theme,entrance:invitation},true).catch(e=>toast(e.message)):shareList({...config,theme,entrance:invitation});
   menu.querySelector('[data-action=share]').hidden=true;
   const dialog=document.createElement('dialog');
   dialog.className='maker';
@@ -736,6 +1194,10 @@ function startEditor(){
       <header><h2>Make it yours</h2><button type="button" aria-label="Close">×</button></header>
       <label>Your name<input name="owner" required maxlength="35" value="${escape(name)}"></label>
       <label>Style<select name="styleId">${Object.entries(themes).map(([id,label])=>`<option value="${id}" ${id===theme?'selected':''}>${label}</option>`).join('')}</select></label>
+      <div class="couple"><label>Invitation<select name="entrance">${Object.entries(entrances).map(([k,v])=>`<option value="${k}" ${k===invitation?'selected':''}>${v}</option>`).join('')}</select></label><label>Wedding date (optional)<input type="date" name="date" value="${escape(config.date)}"></label><label>Welcome message (optional)<input maxlength="180" name="message" value="${escape(config.message)}" placeholder="We’re so happy to celebrate with you."></label>
+      <label>Thank-you card (visible to guests)<input name="thanks" maxlength="180" value="${escape(config.thanks)}" placeholder="Thank you for being part of our story!"></label>
+      <label>Couple photo (visible to guests)<input type="file" accept="image/*" name="portrait"></label>
+      <img width="80" height="80" alt="Photo preview" hidden><button type="button" class="remove-photo" hidden>Remove photo</button></div>
       <div class="gift-edit"></div>
       <div class="edit-list"></div>
       <footer><button type="submit">Preview my list</button><button type="button" class="share">Share ↗</button></footer>
@@ -743,6 +1205,67 @@ function startEditor(){
     </form>`;
     const form=dialog.querySelector('form'),editor=form.querySelector('.gift-edit'),list=form.querySelector('.edit-list');
     form.querySelector('header button').onclick=()=>dialog.close();
+    const connected=manager||builder;
+    let photo=config.photo||'';
+    const preview=form.querySelector('.couple img'),remove=form.querySelector('.remove-photo');
+    function setPhoto(src){
+      photo=src;
+      preview.hidden=remove.hidden=!src;
+      if(src)preview.src=src;
+      else preview.removeAttribute('src');
+    }
+    setPhoto(photo);
+    remove.onclick=()=>{setPhoto('');form.elements.portrait.value=''};
+    form.elements.portrait.onchange=async e=>{
+      const file=e.target.files[0];
+      if(!file)return;
+      const url=URL.createObjectURL(file);
+      const img=new Image();
+      const actions=form.querySelectorAll('footer button');
+      actions.forEach(b=>b.disabled=true);
+      try{
+        img.src=url;
+        await img.decode();
+        const side=Math.max(img.naturalWidth,img.naturalHeight);
+        const canvas=document.createElement('canvas');
+        for(const size of [900,720,600,480,360,240,160]){
+          canvas.width=Math.max(1,Math.round(img.naturalWidth*size/side));
+          canvas.height=Math.max(1,Math.round(img.naturalHeight*size/side));
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          const src=canvas.toDataURL('image/jpeg',.8);
+          if(src.length<52000){setPhoto(src);return}
+        }
+        throw Error();
+      }catch{form.querySelector('small').textContent='Please choose another photo.'}
+      finally{URL.revokeObjectURL(url);actions.forEach(b=>b.disabled=false);draw()}
+    };
+    const weddingFields=()=>{
+      const wedding=form.elements.styleId.value==='wedding';
+      form.querySelector('.couple').hidden=!wedding;
+      form.elements.owner.parentNode.firstChild.textContent=wedding?'Couple’s names':'Your name';
+      form.elements.owner.placeholder=wedding?'Alex & Sam':'Mia';
+    };
+    form.elements.styleId.onchange=()=>{
+      weddingFields();
+      const wedding=form.elements.styleId.value==='wedding';
+      items=items.map(g=>starterCopy(g,wedding));
+      if(editing===-1)draw();
+    };
+    weddingFields();
+    if(connected){
+      form.querySelector('small').textContent='Save your private editing link to come back on another device.';
+      form.querySelector('[type=submit]').textContent=manager?'Save changes':'Preview my list';
+      if(!manager)form.querySelector('.share').textContent='Create & share';
+      if(manager){
+        form.querySelector('h2').textContent='Edit list';
+        form.querySelector('.share').textContent='Save & share';
+        for(const n of notes){
+          const line=document.createElement('p');
+          line.textContent=gifts.find(g=>g.id===n.id)?.name+' — '+n.note;
+          form.append(line);
+        }
+      }
+    }
     let editing=-1;
     function draw(){
       list.innerHTML=items.map((g,i)=>`<div><button type="button" data-edit="${i}">${escape(g.name)}</button><button type="button" data-remove="${i}" aria-label="Remove ${escape(g.name)}">×</button></div>`).join('');
@@ -755,7 +1278,7 @@ function startEditor(){
         <label>Shop link (optional)<input name="shop" maxlength="4096" type="url" pattern="https?://.+" placeholder="https://" value="${escape(g.url)}"></label>
         <label>Why you like it (optional)<input name="why" maxlength="240" value="${escape(g.description)}"></label>
         <label>Category<input name="group" maxlength="35" value="${escape(g.category)}" placeholder="Wishes"></label>
-        <fieldset><legend>Choose an illustration</legend>${[...samples.gifts,{name:'Wrapped present',sprite:13}].map((a,j)=>`<label title="${escape(a.name)}"><input type="radio" name="artwork" aria-label="${escape(a.name)}" value="${j}" ${(g.sprite??13)===a.sprite?'checked':''}>${art(a)}</label>`).join('')}</fieldset>
+        <fieldset><legend>Choose an illustration</legend>${artOptions.map((a,j)=>`<label title="${escape(a.name)}"><input type="radio" name="artwork" aria-label="${escape(a.name)}" value="${j}" ${artworkIndex(g)===j?'checked':''}>${art(a)}</label>`).join('')}</fieldset>
         <button type="button" class="apply">${i<0?'Add gift':'Save gift'}</button> <button type="button" class="cancel">Cancel</button>`;
       editor.querySelector('.cancel').onclick=()=>edit(-1);
       editor.querySelector('.apply').onclick=apply;
@@ -770,7 +1293,7 @@ function startEditor(){
       if(!form.reportValidity())return;
       const f=new FormData(form);
       if(!f.get('wish').trim())return form.elements.wish.focus();
-      const a=samples.gifts[Number(f.get('artwork'))];
+      const a=artOptions[Number(f.get('artwork'))];
       const entry={id:items[editing]?.id||'wish-'+crypto.randomUUID(),name:f.get('wish').trim(),description:f.get('why').trim(),category:f.get('group').trim()||'Wishes',sprite:a?.sprite??13,object:a?.object,url:safeUrl(f.get('shop'))};
       if(editing<0)items.unshift(entry);else items[editing]=entry;
       edit(-1);
@@ -781,18 +1304,25 @@ function startEditor(){
       if(d.edit!==undefined)edit(+d.edit);
       if(d.remove!==undefined){items.splice(+d.remove,1);draw()}
     };
-    const draft=()=>({name:form.elements.owner.value.trim(),theme:form.elements.styleId.value,gifts:items});
+    const draft=()=>({...(form.elements.styleId.value==='wedding'&&{photo,thanks:form.elements.thanks.value.trim()}),name:form.elements.owner.value.trim(),theme:form.elements.styleId.value,entrance:form.elements.entrance.value,date:form.elements.date.value,message:form.elements.message.value.trim(),gifts:items.map(g=>starterCopy(g,form.elements.styleId.value==='wedding'))});
+    async function save(share){
+      form.querySelectorAll('footer button').forEach(b=>b.disabled=true);
+      try{await publish(draft(),share)}
+      catch(e){form.querySelector('small').textContent=e.message;draw()}
+    }
     form.onsubmit=e=>{
       e.preventDefault();
       if(editing!==-1)return apply();
       if(!items.length||!draft().name)return form.elements.owner.focus();
-      localStorage.setItem(draftKey,JSON.stringify(draft()));
-      location.assign(location.pathname+'?demo&theme='+draft().theme);
+      if(manager)return save(false);
+      localStorage.setItem(draftFor(draft().theme), JSON.stringify(draft()));
+      location.assign(location.pathname+(builder?'?create':'?demo')+'&theme='+draft().theme);
     };
     form.querySelector('.share').onclick=()=>{
       if(!form.reportValidity()||!draft().name||!items.length||editing!==-1)return;
-      localStorage.setItem(draftKey,JSON.stringify(draft()));
-      dialog.onclose=()=>location.assign(location.pathname+'?demo&theme='+draft().theme);
+      if(connected)return save(true);
+      localStorage.setItem(draftFor(draft().theme), JSON.stringify(draft()));
+      dialog.onclose=()=>location.assign(location.pathname+(builder?'?create':'?demo')+'&theme='+draft().theme);
       shareList(draft());
     };
     form.querySelector('.download').onclick=()=>{
@@ -804,3 +1334,22 @@ function startEditor(){
     edit(-1);dialog.showModal();
   };
 }
+
+function moveStationery(e){
+  if(theme!=='wedding'||reducedMotion.matches)return;
+  document.body.style.setProperty('--light',100*e.clientX/innerWidth+'%');
+  document.body.style.setProperty('--drift',(e.clientY/innerHeight-.5)*20+'px');
+}
+document.addEventListener('pointermove',moveStationery);
+document.addEventListener('scroll',()=>{
+ if(theme==='wedding'&&!reducedMotion.matches)document.body.style.setProperty('--drift',Math.sin(scrollY/230)*16+'px');
+});
+
+// Give touch a preview during the press without delaying link navigation.
+document.addEventListener('pointerdown', event=>{
+  const item=event.target.closest('.list-item');
+  if(!item || event.pointerType==='mouse')return;
+  item.setPointerCapture(event.pointerId);
+  item.classList.add('pressed');
+  item.addEventListener('lostpointercapture',()=>item.classList.remove('pressed'),{once:true});
+});

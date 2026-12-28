@@ -2,13 +2,149 @@
   "theme": "christmas",
   "name": "Mia",
   "gifts": [
-    {"id":"album","name":"Vinyl record","category":"Music","description":"Pick an album you’d play on a rainy Sunday.","sprite":0,"object":0},
-    {"id":"phones","name":"Headphones","category":"Music","description":"For music anywhere I go.","sprite":1,"object":1},
-    {"id":"book","name":"Green book","category":"Books","description":"Bookmark your favorite page for me.","sprite":3,"object":2},
-    {"id":"cup","name":"Tulip mug","category":"Home","description":"There’s room for one more mug.","sprite":4,"object":3},
-    {"id":"bar","name":"Chocolate","category":"Treats","description":"Extra points for sea salt.","sprite":5,"object":4},
-    {"id":"tea","name":"Tea tin","category":"Treats","description":"Something fruity for my afternoon break.","sprite":11,"object":5},
-    {"id":"glass","name":"Glass teacup","category":"Home","description":"I love watching the tea change color.","sprite":9,"object":6},
-    {"id":"lamp","name":"Book lamp","category":"Books","description":"Just one more chapter, I promise.","sprite":12,"object":7}
+    {
+      "id": "album",
+      "name": "Vinyl record",
+      "category": "Music",
+      "description": "Surprise me with a record for a rainy Sunday.",
+      "sprite": 0,
+      "object": 0
+    },
+    {
+      "id": "phones",
+      "name": "Headphones",
+      "category": "Music",
+      "description": "I’d love a pair for my morning walks.",
+      "sprite": 1,
+      "object": 1
+    },
+    {
+      "id": "book",
+      "name": "Green book",
+      "category": "Books",
+      "description": "Bookmark your favorite page for me.",
+      "sprite": 3,
+      "object": 2
+    },
+    {
+      "id": "cup",
+      "name": "Tulip mug",
+      "category": "Home",
+      "description": "I love the little tulips on this one.",
+      "sprite": 4,
+      "object": 3
+    },
+    {
+      "id": "bar",
+      "name": "Chocolate",
+      "category": "Treats",
+      "description": "Dark chocolate with sea salt is my favorite.",
+      "sprite": 5,
+      "object": 4
+    },
+    {
+      "id": "tea",
+      "name": "Tea tin",
+      "category": "Treats",
+      "description": "Something fruity for my afternoon break.",
+      "sprite": 11,
+      "object": 5
+    },
+    {
+      "id": "glass",
+      "name": "Glass teacup",
+      "category": "Home",
+      "description": "I love watching the tea change color.",
+      "sprite": 9,
+      "object": 6
+    },
+    {
+      "id": "lamp",
+      "name": "Book lamp",
+      "category": "Books",
+      "description": "For when I sneak in one more chapter.",
+      "sprite": 12,
+      "object": 7
+    },
+    {
+      "id": "dutch-oven",
+      "name": "Dutch oven",
+      "category": "Kitchen",
+      "description": "I want to try baking sourdough at home.",
+      "sprite": 13,
+      "object": 8
+    },
+    {
+      "id": "toaster",
+      "name": "Two-slice toaster",
+      "category": "Kitchen",
+      "description": "I like my toast golden with salted butter.",
+      "sprite": 13,
+      "object": 9
+    },
+    {
+      "id": "kettle",
+      "name": "Electric kettle",
+      "category": "Kitchen",
+      "description": "For my first cup of tea before work.",
+      "sprite": 13,
+      "object": 10
+    },
+    {
+      "id": "coffee-maker",
+      "name": "Coffee maker",
+      "category": "Kitchen",
+      "description": "I’d love to wake up to freshly brewed coffee.",
+      "sprite": 13,
+      "object": 11
+    },
+    {
+      "id": "plates",
+      "name": "Scalloped dinner plates",
+      "category": "Dining",
+      "description": "I love the scalloped edges on these plates.",
+      "sprite": 13,
+      "object": 12
+    },
+    {
+      "id": "wine-glasses",
+      "name": "Blush wine glasses",
+      "category": "Dining",
+      "description": "I’ve had my eye on these blush pink glasses.",
+      "sprite": 13,
+      "object": 13
+    },
+    {
+      "id": "bowl",
+      "name": "Checkered serving bowl",
+      "category": "Dining",
+      "description": "For my favorite lemon pasta.",
+      "sprite": 13,
+      "object": 14
+    },
+    {
+      "id": "vase",
+      "name": "Amber bud vase",
+      "category": "Home",
+      "description": "Just the right size for a few market flowers.",
+      "sprite": 13,
+      "object": 15
+    },
+    {
+      "id": "sheets",
+      "name": "Striped linen sheets",
+      "category": "Home",
+      "description": "I’d love these soft stripes in queen size.",
+      "sprite": 13,
+      "object": 16
+    },
+    {
+      "id": "towels",
+      "name": "Cotton bath towels",
+      "category": "Home",
+      "description": "I like fluffy towels in warm, sandy tones.",
+      "sprite": 13,
+      "object": 17
+    }
   ]
 }
