@@ -3,3 +3,4 @@
 !public/**
 !package.json
 !server.mjs
+!registry.mjs
