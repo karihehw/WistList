@@ -462,7 +462,7 @@ body[data-theme=snow]{--ink:#172f62;color:var(--ink);background:#fff3e0 url(asse
 body[data-theme=snow].midnight{background-color:#142a52;--ink:#fff5df;color:var(--ink);background-blend-mode:multiply}
 [data-theme=snow] #themes{color:inherit}
 [data-theme=snow] option{color:#172f62}
-.winter{text-align:center;overflow:clip;padding:12px 0 20px;--diameter:min(71svh,67vw,850px)}
+.winter{text-align:center;overflow:clip;padding:12px 0 20px;--diameter:min(70svh,max(280px,89svh - 190px),67vw,850px)}
 .winter h1{font:italic 500 clamp(46px,min(9vw,10svh),115px)/1.1 Cormorant,Georgia,serif;letter-spacing:-.045em;position:relative;z-index:1}
 .village{position:relative;isolation:isolate}
 .glass{width:var(--diameter);aspect-ratio:1;position:relative;margin:auto;transform:perspective(1200px) rotateY(var(--tilt,0deg));transition:transform .35s;animation:withdraw .75s ease-out}
@@ -1069,4 +1069,47 @@ body[data-invite=cake] .thanks h1{padding:.06em .4em;background:#fff6e8eb;border
 @media(max-width:760px){
  .vows .collection .full-set .keepsake{width:calc((100% - 3vw)/4)}
  .vows.floral .full-set .arrangement{width:72%}
+}
+
+/* One collection per scene, with room for six rows on a phone. */
+:is([data-theme=archive],[data-theme=sunday],[data-theme=still]) .gallery .tiles,.meadow{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(7px,1.1vw,20px);
+  padding:1.4svh max(3vw,(100vw - 1320px)/2);align-content:start
+}
+[data-theme=somewhere] .gallery h1{top:74px;font-size:clamp(32px,min(7vw,8svh),86px)}
+.meadow{height:auto;min-height:calc(100svh - 44px);padding-block:calc(95px + 9svh) 4svh;align-content:space-evenly;background-size:cover;justify-items:center}
+.meadow .tile,.meadow .tile:first-of-type{position:relative;inset:auto;translate:none;width:min(83%,16svh);min-width:44px;align-self:center}
+.meadow .tile:nth-child(3n){translate:5% 7%}
+.meadow .tile:nth-child(4n){translate:-4% -6%}
+.meadow .tile:before{font-size:clamp(12px,1.4vw,21px)}
+.meadow .tile:is(:hover,:focus-visible,:active),[data-theme=still] .tile:is(:hover,:focus-visible,:active){z-index:3}
+:is(.meadow,[data-theme=still]) .caption{font-size:14px;pointer-events:none;max-height:4em;overflow:hidden}
+[data-theme=archive] .gallery h1{font-size:clamp(30px,min(6vw,7svh),84px);margin:0 0 2svh;max-width:85%}
+[data-theme=archive] .gallery{background-size:100% 165px;background-repeat:no-repeat}
+.gallery .tabs button,.gallery .tabs button[aria-pressed=true]{padding:10px 1.6%;min-height:44px;font-size:clamp(13px,1.1vw,18px);white-space:nowrap}
+[data-theme=archive] .gallery .tiles{padding-inline:1.2%;border-radius:0 0 16px 16px}
+[data-theme=archive] .tile{grid-template-columns:minmax(0,1fr);padding:7px;border-radius:8px;align-content:center;gap:3px}
+[data-theme=archive] .tile small{position:absolute;left:6%;top:8%;font-size:11px}
+[data-theme=archive] .tile .sprite{grid-area:1/1;width:min(65%,13svh)}
+[data-theme=archive] .caption{font-size:clamp(12px,1.1vw,17px);line-height:1.1}
+[data-theme=archive] .tile em{display:none}
+[data-theme=sunday] .gallery h1{font-size:clamp(34px,min(9vw,9svh),102px);margin:1svh auto 2svh}
+[data-theme=sunday] .gallery .tile{padding:10px 7px;font-size:clamp(13px,1.2vw,19px);align-content:center}
+[data-theme=sunday] .tile .sprite{width:min(82%,14svh)}
+[data-theme=still] .gallery .tile{width:100%;margin:0;padding:1svh 0}
+[data-theme=still] .gallery .tile .sprite{width:min(72%,17svh)}
+[data-theme=still] .tile small{font-size:12px;border-width:2px}
+.gallery .tile:active .sprite{transform:scale(1.08)}
+.winter .globe-actions{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px}
+.globe-actions button:is(.prompt,.spin-control){margin:0;min-height:44px;border:1px solid;border-radius:32px;padding:7px 14px;text-decoration:none;font:500 clamp(13px,1.3vw,17px) system-ui}
+.globe-actions .prompt{background:#193768;color:white}
+.globe-actions button:hover{box-shadow:0 3px 12px #23395738}
+@media(max-width:740px){
+ :is([data-theme=archive],[data-theme=sunday],[data-theme=still]) .gallery .tiles,.meadow{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .meadow .tile,.meadow .tile:first-of-type{width:min(70%,10svh)}
+ [data-theme=archive] .tile .sprite,[data-theme=sunday] .tile .sprite{width:min(68%,7svh)}
+ [data-theme=archive] .tile small{font-size:9px}
+ [data-theme=still] .gallery .tile .sprite{width:min(72%,10svh)}
+ [data-theme=archive] .tile,[data-theme=sunday] .gallery .tile{padding:6px 4px}
+ .gallery .tabs button,.gallery .tabs button[aria-pressed=true]{padding-inline:12px}
 }

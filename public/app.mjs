@@ -528,7 +528,7 @@ function bindMotion(section){
     pause.className='spin-control';
     pause.textContent='Pause rotation';
     pause.onclick=()=>{pause.textContent=glass.classList.toggle('paused')?'Resume rotation':'Pause rotation'};
-    section.append(pause);
+    section.querySelector('.globe-actions').append(pause);
   }
   if(!['deck','still'].includes(theme))return;
   const layer=section.querySelector('.tiles');
@@ -664,7 +664,7 @@ function snowHome(title){
     ${['west','east'].map(side=>`<button class="lamp ${side}" aria-pressed="${night}" aria-label="Night mode" title="Switch day and night"><img src="assets/lamp.png" alt=""></button>`).join('')}
     <div class="glass"><button class="explore" aria-label="Explore snow globe" data-gift="${gifts[0].id}"></button>
     <div class="miniatures">${items}</div><div class="flakes"></div></div></div>
-    <button class="prompt" data-gift="${gifts[0].id}">Tap to explore</button></section>`;
+    <div class="globe-actions"><button class="prompt" data-gift="${gifts[0].id}">Tap to explore</button></div></section>`;
 }
 function snowScene(gift){
   const host=main.querySelector('.winter,.detail');
@@ -727,31 +727,30 @@ function gallery(){
   const title=theme==='still' ? '<i>'+escape(name)+'’s</i> Wishlist' : escape(name)+'’s Wishlist';
   if(theme==='snow')return snowHome(title);
   const heading=theme==='sunday'?`<div class="folio">VOL. 01 <hr> ${new Date().toLocaleDateString('en-US',{month:'long',year:'numeric'})}</div><h1>${escape(name)}’s <i>Wish</i> List</h1>`:`<h1>${title}</h1>`;
-  const tabs=theme==='archive'?`<div class="tabs">${folders.map((f,i)=>`<button data-tab="${i}" aria-pressed="${i===folder}">${escape(f)}</button>`).join('')}</div>`:'';
+  const tabs=theme==='archive'?`<div class="tabs">${['All',...folders].map((f,i)=>`<button data-tab="${i}" aria-pressed="${i===folder}">${escape(f)}</button>`).join('')}</div>`:'';
   const controls=theme==='deck'?`<div class="steps"><button aria-label="Previous gift" data-step="-1">←</button><button aria-label="Next gift" data-step="1">→</button></div><div class="swatches">${colors.map((c,i)=>`<button aria-label="${['Rose','Sky','Sage','Lilac','Peach'][i]} palette" style="background:${c}" data-color="${i}"></button>`).join('')}</div>`:'';
-  const spots=[[14,14],[15,76],[34,80],[83,24],[88,53],[59,53],[77,84],[14,47]];
+
   const tiles=theme==='wedding'?[]:gifts.map((g,i)=>{
-    if(theme==='archive'&&(g.category||'Wishes')!==folders[folder])return '';
+    if(theme==='archive'&&folder>0&&(g.category||'Wishes')!==folders[folder-1])return '';
     const d=(i-card+gifts.length+Math.floor(gifts.length/2))%gifts.length-Math.floor(gifts.length/2);
     if(theme==='deck'&&Math.abs(d)>4)return '';
-    const [x,y]=spots[i%8];
+
     const side=theme==='deck'&&d!==0;
-    return `<button ${side?'data-card="'+i+'"':'data-gift="'+g.id+'"'} class="tile ${claims.has(g.id)?'taken':''}" aria-label="${side?'Select ':''}${escape(g.name)}${claims.has(g.id)?', taken':''}" style="--d:${d};--z:${10-Math.abs(d)};--x:${x}%;--y:${y}%;--delay:-${i*.73}s">
+    return `<button ${side?'data-card="'+i+'"':'data-gift="'+g.id+'"'} class="tile ${claims.has(g.id)?'taken':''}" aria-label="${side?'Select ':''}${escape(g.name)}${claims.has(g.id)?', taken':''}" style="--d:${d};--z:${10-Math.abs(d)};--delay:-${i*.73}s">
       <small>${pad(i+1)}${theme==='deck'?' / '+pad(gifts.length):''}</small>${art(g)}
       <span class="caption">${escape(g.name)}</span>
       ${theme==='archive'?`<em>${escape(g.description)}</em>`:''}
     </button>`;
   });
-  const groups=[];
   if(theme==='wedding'){
     const date=Date.parse(config.date+'T12:00:00Z');
     const when=Number.isFinite(date)?new Date(date).toLocaleDateString('en-US',{timeZone:'UTC',dateStyle:'long'}):'';
     return weddingCover(when);
   }
-  if(theme==='somewhere'){
-    for(let i=0;i<tiles.length;i+=8)groups.push(`<div class="meadow"><div class="clouds"></div>${tiles.slice(i,i+8).join('')}</div>`);
-  }
-  return `<section class="gallery">${heading}${tabs}<div class="tiles">${groups.length?groups.join(''):tiles.join('')}</div>${controls}</section>`;
+  const content=theme==='somewhere'
+    ? `<div class="meadow"><div class="clouds"></div>${tiles.join('')}</div>`
+    : tiles.join('');
+  return `<section class="gallery">${heading}${tabs}<div class="tiles">${content}</div>${controls}</section>`;
 }
 function turn(step){
   card=(card+step+gifts.length)%gifts.length;
@@ -908,7 +907,7 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(data.color!==undefined)return tint(Number(data.color));
-  if(data.tab!==undefined){folder=Number(data.tab);showGallery();return}
+  if(data.tab!==undefined){folder=Number(data.tab);showGallery();main.querySelector(`[data-tab="${folder}"]`).focus();return}
   if(data.card!==undefined)return turn(Number(data.card)-card);
   if(data.step)return turn(Number(data.step));
   if(data.gift){
