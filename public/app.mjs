@@ -313,23 +313,27 @@ function fountain(){
     return `<path style="animation-delay:-${i*.07}s" d="M${x+a*r} ${y+6*(1-a*a)} q${a*9} -3 ${a*12} ${end-y}"/>`;
   }).join('')).join('')}</svg>`;
 }
+function stationeryFrame(){
+  return '<div class="paper-frame" aria-hidden="true"><i></i><i></i></div>';
+}
 function weddingCover(when){
   const choice=!live&&!shared&&demo?`<div class="entrances">${Object.entries(entrances).map(([k,v])=>`<button data-entrance="${k}" aria-pressed="${k===invitation}">${v}</button>`).join('')}</div>`:'';
   const src=config.photo;
   const photo=typeof src==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(src)?src:`assets/${{floral:'gates',lace:'batiste',cake:'portico',stairs:'deco'}[invitation]}.jpg`;
+  const frame=photo.startsWith('assets/')&&['floral','lace'].includes(invitation);
   const art='assets/'+coverArt[invitation]+'.jpg';
   const hint={floral:'Pull the silk ribbon ↓',lace:'Part the lace ↔',cake:'Slide the server ←',stairs:'Sweep up the stairs ↑'}[invitation];
   const prop=invitation==='floral'?silkBow():
     invitation==='cake'?`<img class="server" src="assets/argento.png" draggable="false" alt="">`:'';
   return `<section class="gallery vows invitation ${invitation}">${choice}
   <div class="stagebook ${opened?'revealed':''}">
-    <div class="datepage${photo.startsWith('assets/')?' stationery':''}"><img class="date-bleed" src="${photo}" alt=""><img class="couple-image" src="${photo}" alt=""><div class="datecopy">
+    <div class="datepage${photo.startsWith('assets/')?' stationery':''}">${frame?stationeryFrame():`<img class="date-bleed" src="${photo}" alt=""><img class="couple-image" src="${photo}" alt="">`}<div class="datecopy">
       <div class="occasion">${when?'Save the date':'We’re getting married'}</div>
       <h1>${escape(name)}</h1><div class="occasion">${when}</div>
       <button class="registry-link">Our registry ↓</button></div></div>
     <button class="replay">Replay invitation</button>
     ${opened?'':`<div class="curtain">
-      ${invitation==='cake'?confection():`<div class="leaf"><img src="${art}" alt=""></div><div class="leaf"><img src="${art}" alt=""></div>`}
+      ${invitation==='cake'?confection():` ${[0,1].map(()=>`<div class="leaf">${invitation==='floral'?'':`<img src="${art}" alt="">`}${invitation==='stairs'?'':stationeryFrame()}</div>`).join('')}`}
       <div class="covernames" data-long="${name.length>17}">${escape(name)}</div>
       <button class="grip" aria-label="${hint}">${prop}</button>
       <div class="cue">${hint}</div>
@@ -391,7 +395,7 @@ function setting(){
   return `<div class="collection" hidden>
     <div class="panorama"><img alt="" src="assets/${settingArt[invitation]}.jpg"></div>
     <div class="still-set${gifts.length>(invitation==='cake'?banquet.length:6)?' full-set':''}">
-      <img class="scenery" alt="" src="assets/${settingArt[invitation]}.jpg">
+      ${['floral','lace'].includes(invitation)?stationeryFrame():`<img class="scenery" alt="" src="assets/${settingArt[invitation]}.jpg">`}
       <div class="lightfall"></div>
       <div class="atmosphere" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i style="--u:${(i*37+11)%100}%;--v:${(i*23+14)%67}%;--offset:${-i*1.23}s"></i>`).join('')}</div>
       <header><h2 tabindex="-1">${invitation==='cake'?`<svg viewBox="0 0 300 105" role="img" aria-label="Our registry"><defs><filter id="charcoal" color-interpolation-filters="sRGB">
@@ -407,6 +411,11 @@ function setting(){
 function bindCover(section){
   const scene=section.querySelector('.stagebook');
   const collection=section.querySelector('.collection');
+  for(const surface of [scene,section.querySelector('.still-set')]){
+    surface.onpointerleave=()=>{
+      for(const prop of ['--wind','--lift-y','--sun-x','--sun-y'])surface.style.removeProperty(prop);
+    };
+  }
   const trigger=section.querySelector('.grip');
   const reveal=section.querySelector('.registry-link');
   const replay=section.querySelector('.replay');
@@ -1336,6 +1345,15 @@ function startEditor(){
 
 function moveStationery(e){
   if(theme!=='wedding'||reducedMotion.matches)return;
+  const view=e.target.closest('.stagebook,.still-set');
+  if(view){
+    const rect=view.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+    view.style.setProperty('--sun-x',100*x+'%');
+    view.style.setProperty('--sun-y',100*y+'%');
+    view.style.setProperty('--wind',String(2*x-1));
+    view.style.setProperty('--lift-y',String(2*y-1));
+  }
   document.body.style.setProperty('--light',100*e.clientX/innerWidth+'%');
   document.body.style.setProperty('--drift',(e.clientY/innerHeight-.5)*20+'px');
 }

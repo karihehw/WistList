@@ -1113,3 +1113,47 @@ body[data-invite=cake] .thanks h1{padding:.06em .4em;background:#fff6e8eb;border
  [data-theme=archive] .tile,[data-theme=sunday] .gallery .tile{padding:6px 4px}
  .gallery .tabs button,.gallery .tabs button[aria-pressed=true]{padding-inline:12px}
 }
+
+/* Keep the original print proportions on each edge, extending only blank paper. */
+.paper-frame{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size;
+ background:var(--print) center/300% 100%;isolation:isolate}
+.floral .paper-frame{--print:url(assets/gates.jpg);--span:66.667cqh}
+.floral .leaf .paper-frame{width:200%}
+.floral .leaf+.leaf .paper-frame{left:-100%}
+.lace .paper-frame{--print:url(assets/batiste.jpg);--span:min(112cqw,177.68cqh)}
+.lace .leaf .paper-frame{z-index:-1}
+.paper-frame i{position:absolute;left:0;inset-block:0;width:calc(var(--span)*.34);
+ background:var(--print) left center/294.118% auto repeat-y;
+ mask-image:linear-gradient(90deg,black 81%,transparent);transform-origin:left center}
+.paper-frame i+i{left:auto;right:0;scale:-1 1;transform-origin:center}
+.vows.floral .paper-frame i{margin-inline:min(0px,13vw - 17cqh)}
+@media(prefers-reduced-motion:no-preference){
+ .paper-frame i{scale:1.06 1.05;transition:transform .85s cubic-bezier(.17,.83,.32,1);
+ transform:translate(calc(var(--wind,0)*-4px),calc(var(--lift-y,0)*6px)) skewX(calc(var(--wind,0)*.6deg))}
+ .paper-frame i+i{scale:-1.06 1.05;transform-origin:center}
+ .paper-frame i:first-child{transform-origin:center}
+
+ .cake .stationery:before,.cake .still-set .lightfall:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:url(assets/portico.jpg) center 33%/cover;
+  mask-image:radial-gradient(ellipse 35% 20% at 7% 0%,black 40%,transparent);
+  transform-origin:top left;transition:transform 1.3s ease-out;
+  transform:scale(1.03) skewX(calc(4deg * var(--wind,0))) rotate(calc(.6deg * var(--wind,0)))}
+ .cake .stationery:before{z-index:1}
+ .cake .still-set .lightfall:before{background-size:100% 100%;background-position:center}
+ .cake .still-set .lightfall{display:block;animation:none;translate:none;height:100svh;background:none}
+ @media(max-aspect-ratio:1/1){.cake .still-set .lightfall:before{width:200%;left:-62%}}
+ .vows .paper-frame:after,.cake .still-set:before{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse 38% 55% at var(--sun-x,45%) var(--sun-y,36%),#fff8dc59,transparent)}
+ .cake .still-set:before{z-index:1;mix-blend-mode:soft-light}
+ .cake :is(.stationery,.still-set):after{
+ content:'';position:absolute;inset:-4%;pointer-events:none;
+ background:radial-gradient(ellipse at var(--sun-x,55%) var(--sun-y,40%),#fff4bb63,transparent 48%),
+ repeating-linear-gradient(54deg,transparent 0 52px,#522c134a 84px,transparent 125px);
+ mask-image:linear-gradient(black,transparent 55%);mix-blend-mode:multiply;opacity:.28;
+ filter:blur(4px);transition:transform 1.2s ease-out;
+ transform:translate(calc(25px * var(--wind,0)),calc(14px * var(--lift-y,0))) rotate(calc(2deg * var(--wind,0)))}
+ .cake .stationery .couple-image,.vows.cake .collection .scenery{transition:transform 1s ease-out;transform-origin:center bottom;
+ transform:scale(1.018) skewX(calc(.42deg * var(--wind,0)))}
+}
